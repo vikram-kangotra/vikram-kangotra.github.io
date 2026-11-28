@@ -4,7 +4,6 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QuickSearch from '@/components/blogs/QuickSearch';
 import { useTheme } from '@/context/ThemeContext';
-import { SignalTrigger } from '@/components/signal/signal';
 export default function Navbar({ blogs }) {
   const { pathname, events } = useRouter();
   const [open, setOpen] = useState(false);
@@ -112,7 +111,6 @@ export default function Navbar({ blogs }) {
               )}
             </svg>
           </button>
-          <SignalTrigger />
           <button
             id="menu-toggle"
             ref={menuToggle}

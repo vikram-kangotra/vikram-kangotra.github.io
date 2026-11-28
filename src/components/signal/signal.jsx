@@ -3,73 +3,63 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useRouter } from 'next/router';
 import styles from './signal.module.css';
 import InsideChip from './inside-chip';
+import { openingPulseMs, openingReadMs, signalTrace } from './opening.mjs';
 
 const SignalContext = createContext(null);
-const hintKey = 'vk-signal-hint-v1';
-let hintHandled = false;
 
-function hasHandledHint() {
-  if (hintHandled) return true;
-  try { return window.localStorage.getItem(hintKey) === '1'; }
-  catch { return false; }
-}
-
-function rememberHint() {
-  hintHandled = true;
-  try { window.localStorage.setItem(hintKey, '1'); }
-  catch { /* Remember it for this visit if storage is unavailable. */ }
-}
-
-export function SignalTrigger() {
+export function SignalTrigger({ children }) {
   const launch = useContext(SignalContext);
-  const { pathname } = useRouter();
-  const [hinted, setHinted] = useState(false);
-  const shownHere = useRef(false);
+  const { events } = useRouter();
+  const trigger = useRef(null);
 
   useEffect(() => {
-    setHinted(false);
-    shownHere.current = false;
-    if (pathname !== '/' || hasHandledHint()) return undefined;
+    const root = document.documentElement;
+    if (root.dataset.signalOpening !== 'pending') return undefined;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer;
-    const eligible = () => !motion.matches && !document.hidden && window.scrollY < 80 && !hasHandledHint();
-    const schedule = () => {
-      window.clearTimeout(timer);
-      if (!eligible()) return;
-      timer = window.setTimeout(() => {
-        if (!eligible() || document.querySelector('dialog[open]')) return;
-        rememberHint();
-        shownHere.current = true;
-        setHinted(true);
-        trackSiteEvent('signal_hint_shown', { placement: 'home' });
-      }, 3800);
+    const introCharge = document.getElementById('signal-opening-charge');
+    const elapsed = introCharge?.getAnimations?.()[0]?.currentTime ?? 0;
+    const revealPage = () => {
+      if (root.dataset.signalOpening === 'pending') delete root.dataset.signalOpening;
     };
-    schedule();
-    document.addEventListener('visibilitychange', schedule);
-    window.addEventListener('scroll', schedule, { passive: true });
-    motion.addEventListener('change', schedule);
+    const skipOnKey = (event) => {
+      if (['Escape', 'Tab', ' ', 'PageDown', 'ArrowDown'].includes(event.key)) revealPage();
+    };
+    const timer = window.setTimeout(() => {
+      if (root.dataset.signalOpening !== 'pending') return;
+      if (motion.matches || document.hidden || !trigger.current) {
+        revealPage();
+        return;
+      }
+      launch(trigger.current, 'autoplay');
+    }, Math.max(0, openingReadMs + openingPulseMs - elapsed));
+    window.addEventListener('keydown', skipOnKey);
+    window.addEventListener('wheel', revealPage, { passive: true });
+    window.addEventListener('pointerdown', revealPage, { passive: true });
+    motion.addEventListener('change', revealPage);
+    events.on('routeChangeStart', revealPage);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', schedule);
-      window.removeEventListener('scroll', schedule);
-      motion.removeEventListener('change', schedule);
+      window.removeEventListener('keydown', skipOnKey);
+      window.removeEventListener('wheel', revealPage);
+      window.removeEventListener('pointerdown', revealPage);
+      motion.removeEventListener('change', revealPage);
+      events.off('routeChangeStart', revealPage);
     };
-  }, [pathname]);
+  }, [events, launch]);
 
   return (
-    <button type="button" className={styles.trigger} title="Follow the Signal"
-      aria-label="Follow the Signal" aria-haspopup="dialog" data-signal-trigger=""
-      data-signal-hint={hinted ? '' : undefined}
-      onClick={(event) => {
-        rememberHint();
-        setHinted(false);
-        launch(event.currentTarget, shownHere.current ? 'after_hint' : 'unprompted');
-        shownHere.current = false;
-      }}>
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-        <rect x="5.5" y="5.5" width="13" height="13" rx="1" />
-        <rect x="9" y="9" width="6" height="6" rx=".45" />
-        <path d="M8 3v2.5m4-2.5v2.5m4-2.5v2.5M8 18.5V21m4-2.5V21m4-2.5V21M3 8h2.5M3 12h2.5M3 16h2.5m13-8H21m-2.5 4H21m-2.5 4H21" />
+    <button ref={trigger} type="button" className={styles.trigger} title="Follow the Signal"
+      aria-label="one layer down — Follow the Signal" aria-haspopup="dialog" data-signal-trigger=""
+      onClick={(event) => launch(event.currentTarget, 'unprompted')}>
+      {children}
+      <svg className={styles.heroCircuit} viewBox="0 0 170 25" preserveAspectRatio="none" aria-hidden="true">
+        <path className={styles.heroWire} d={signalTrace} />
+        <g className={styles.heroTerminal}>
+          <path d="M128 11v7l3 3h6M141 11h10l4-4h6" />
+          <circle cx="138" cy="21" r="1.5" />
+          <circle cx="162" cy="7" r="1.5" />
+          <circle className={styles.heroContact} cx="163" cy="20" r="2.3" data-signal-origin="" />
+        </g>
       </svg>
     </button>
   );
@@ -82,17 +72,22 @@ export function SignalProvider({ children }) {
   const route = useRef('cold');
 
   const launch = useCallback((source, discovery) => {
-    origin.current = source;
+    if (origin.current) return;
+    origin.current = { source, automatic: discovery === 'autoplay' };
     trackSiteEvent('signal_start', { path_type: route.current, discovery });
     setOpen(true);
   }, []);
 
   const close = useCallback((result) => {
-    const trigger = origin.current;
+    const run = origin.current;
+    if (!run) return;
     origin.current = null;
-    if (trigger) trackSiteEvent('signal_result', { path_type: route.current, result });
+    trackSiteEvent('signal_result', { path_type: route.current, result });
     setOpen(false);
-    requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus({ preventScroll: true }); });
+    if (run.automatic) delete document.documentElement.dataset.signalOpening;
+    if (!run.automatic && result !== 'navigation') {
+      requestAnimationFrame(() => { if (run.source.isConnected) run.source.focus({ preventScroll: true }); });
+    }
   }, []);
 
   const cancel = useCallback(() => close('dismissed'), [close]);
@@ -120,7 +115,8 @@ export function SignalProvider({ children }) {
   return (
     <SignalContext.Provider value={launch}>
       {children}
-      {open && <InsideChip source={origin.current} pathType={route.current} cancel={cancel} finish={finish} />}
+      {open && <InsideChip source={origin.current.source} automatic={origin.current.automatic}
+        pathType={route.current} cancel={cancel} finish={finish} />}
     </SignalContext.Provider>
   );
 }

@@ -5,6 +5,8 @@ import dayjs from 'dayjs';
 import { SEO, Arrow } from '@/components/ui';
 import styles from '@/styles/workbench.module.css';
 import ProjectCard from '@/components/projects/project-card';
+import { SignalTrigger } from '@/components/signal/signal';
+import { signalCopy } from '@/components/signal/opening.mjs';
 import ScrollStory from '@/components/home/scroll-story';
 import projects from '@/constants/projects';
 import { getAllBlogs } from '@/utils/mdx';
@@ -50,7 +52,8 @@ export default function Home({ blogs }) {
           <h1 className={styles.name} id="home-title">Vikram Kangotra</h1>
           <div className={styles.intro}>
             <p className={styles.lead}>
-              I’m a software engineer. I like finding out what happens one layer down.
+              {signalCopy.first} {signalCopy.second}{' '}
+              <SignalTrigger>{signalCopy.phrase}</SignalTrigger>.
             </p>
             <div className={styles.actions}>
               <a className={styles.primary} href="#about">

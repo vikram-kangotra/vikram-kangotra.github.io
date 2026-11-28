@@ -38,10 +38,11 @@ See [Google’s manual page view guidance](https://developers.google.com/analyti
   `course_checkpoint_result` when checking a submission, and
   `playground_run_result` after an emulator attempt. No learner code,
   project contents, workspace IDs, or diagnostic text is included.
-- **Follow the Signal** — `signal_hint_shown` when the one-time homepage pulse
-  plays, `signal_start` with cold/warm path and whether it followed the hint,
-  and `signal_result` with outcome. Completed, dismissed, route change,
-  reduced motion, and renderer fallback are separate outcomes.
+- **Follow the Signal** — `signal_start` with cold/warm path and whether it
+  started as the homepage intro or someone activated the trace, and
+  `signal_result` with outcome. Completed, dismissed, route change, reduced
+  motion, and renderer fallback are separate outcomes. `signal_hint_shown`
+  belongs to the older in-page teaser.
 
 For breakdowns in Explorations, register only the event-scoped dimensions you
 need, such as `site_section`, `content_id`, `placement`, `result`,

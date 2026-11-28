@@ -1,41 +1,41 @@
+/* The terminal doubles as the starting coordinate for the full-screen ray. */
 .trigger {
+  --signal-copper: #a94b25;
+  --signal-hot: #a9340f;
   position: relative;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--control-edge);
-  border-radius: 6px;
-  color: var(--muted);
+  display: inline-block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  line-height: inherit;
+  white-space: nowrap;
 }
-.trigger::after {
-  content: '';
+:global(.dark) .trigger {
+  --signal-copper: #e69260;
+  --signal-hot: #ffbd75;
+}
+.trigger:hover, .trigger:focus-visible { color: var(--accent); }
+.heroCircuit {
   position: absolute;
-  inset: -1px;
-  border: 1px solid var(--accent);
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
+  top: calc(100% - .32em);
+  left: 0;
+  width: 100%;
+  height: 22px;
+  overflow: visible;
+  color: var(--signal-copper);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .trigger[data-signal-hint] { animation: signal-icon-ember 1.2s ease-out both; }
-  .trigger[data-signal-hint]::after { animation: signal-icon-halo 1.2s ease-out both; }
+.heroWire, .heroTerminal {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-@keyframes signal-icon-ember {
-  0%, 100% { color: var(--muted); }
-  30% { color: var(--accent); }
-}
-@keyframes signal-icon-halo {
-  0% { transform: scale(.93); opacity: 0; }
-  28% { opacity: .78; }
-  100% { transform: scale(1.26); opacity: 0; }
-}
-.trigger:hover {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: var(--surface);
-}
+.heroWire { opacity: .66; }
+.heroTerminal { opacity: .72; }
+.heroContact { fill: currentColor; stroke: none; }
+.trigger:is(:hover, :focus-visible) .heroCircuit { color: var(--signal-hot); }
 
 .scrollLock { overflow: hidden; }
 .scrollLock body { padding-inline-end: var(--signal-scrollbar, 0px); }
@@ -55,6 +55,10 @@
 .dialog::backdrop { inset: 0; width: 100vw; height: 100dvh; background: transparent; }
 .dialog[data-phase='entering']::backdrop { animation: enter-shadow .94s ease-in both; }
 .dialog[data-phase='crossing']::backdrop { background: #101b256b; }
+.dialog[data-opening]:is([data-phase='entering'], [data-phase='crossing'])::backdrop {
+  animation: none;
+  background: transparent;
+}
 .dialog[data-phase='die']::backdrop { background: #0c131c; }
 .canvas, .trace, .ray { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .canvas { opacity: 0; }
@@ -150,4 +154,4 @@
 @media (prefers-reduced-motion: reduce) {
   .dialog *, .dialog::backdrop { animation: none !important; }
 }
-@media print { .trigger, .dialog { display: none; } }
+@media print { .heroCircuit, .dialog { display: none; } }

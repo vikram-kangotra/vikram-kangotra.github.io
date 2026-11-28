@@ -10,13 +10,13 @@ function isVisible(node) {
   return rect.bottom > 40 && rect.top < window.innerHeight && rect.width > 10;
 }
 
-function visibleLayers(trigger) {
+function visibleLayers() {
   const home = document.querySelector('#home-title');
   const heading = home || document.querySelector('main h1');
   const candidates = home
     ? [home, home.nextElementSibling, ...Array.from(home.parentElement.parentElement.children).filter((el) => el.tagName === 'SECTION' && !el.contains(home))]
     : [heading, heading?.nextElementSibling, ...Array.from(document.querySelectorAll('main article, main section')).slice(0, 6)];
-  return [trigger?.closest('header'), ...candidates].filter((node, i, all) => (
+  return [document.querySelector('.site-header'), ...candidates].filter((node, i, all) => (
     node && isVisible(node) && !all.slice(0, i).some((prev) => prev && (prev.contains(node) || node.contains(prev)))
   )).slice(0, 6);
 }
@@ -42,21 +42,26 @@ function landingPoint(source, preferred) {
   };
 }
 
-function traceFor(source) {
+function traceFor(source, opening) {
   const { innerWidth: width, innerHeight: height } = window;
-  const button = source.getBoundingClientRect();
+  const contact = opening ? document.getElementById('signal-opening-contact') :
+    source.querySelector('[data-signal-origin]');
+  const button = (contact || source).getBoundingClientRect();
   const x = button.left + button.width * .5;
   const y = button.top + button.height * .5;
-  const landing = landingPoint(source);
+  const centerX = width * .5, centerY = height * .5;
+  const bend = Math.min(104, width * .18);
   return {
     width, height, x, y,
-    path: `M ${x} ${y} C ${x - 35} ${y + 143}, ${landing.x + 110} ${landing.y - 112}, ${landing.x} ${landing.y} S ${width * .43} ${height * .54}, ${width * .5} ${height * .5}`,
+    path: opening
+      ? `M ${x} ${y} C ${x + bend * .45} ${y}, ${centerX + bend * .65} ${centerY + bend * .55}, ${centerX} ${centerY}`
+      : `M ${x} ${y} C ${x + bend} ${y}, ${x + bend} ${(y + centerY) / 2}, ${(x + centerX) / 2} ${(y + centerY) / 2} S ${centerX - bend * .58} ${centerY}, ${centerX} ${centerY}`,
   };
 }
 
-function moveLayers(source, reverse) {
+function moveLayers(reverse) {
   const duration = reverse ? 780 : 845;
-  return visibleLayers(source).filter((node) => node.animate).map((node, i) => {
+  return visibleLayers().filter((node) => node.animate).map((node, i) => {
     const rest = { transform: 'none', opacity: 1 };
     const depth = {
       transform: `perspective(910px) translate3d(${i % 2 ? -21 : 17}vw, ${i < 2 ? -12 : 15}vh, ${i % 2 ? -293 : -510}px) rotateX(${i < 2 ? -13 : 14}deg) rotateY(${i % 2 ? 17 : -20}deg)`,
@@ -75,7 +80,7 @@ function moveLayers(source, reverse) {
   });
 }
 
-export default function InsideChip({ source, pathType, finish, cancel }) {
+export default function InsideChip({ source, automatic, pathType, finish, cancel }) {
   const dialog = useRef(null);
   const label = useRef(null);
   const canvas = useRef(null);
@@ -134,6 +139,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
     }
 
     function clearLayers() { animations.forEach((animation) => animation.cancel()); animations = []; }
+    function revealOpening() { if (automatic) delete document.documentElement.dataset.signalOpening; }
 
     function sizeDie() {
       if (!active || !mountDie) return;
@@ -171,7 +177,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       const title = document.getElementById('home-title');
       if (title) {
         const v = landingPoint(source, title);
-        const headerBottom = source.closest('header')?.getBoundingClientRect().bottom ?? 68;
+        const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 68;
         const titleRect = title.getBoundingClientRect();
         const range = document.createRange();
         range.selectNodeContents(title);
@@ -192,6 +198,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       clearLayers();
       closeCut();
       const point = targetPixel();
+      revealOpening();
       trail = [];
       window.clearTimeout(timer);
       paintPulse(point.x, point.y, .58);
@@ -227,7 +234,8 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       node.style.setProperty('--reveal-feather', `${feather}px`);
       node.style.setProperty('--reveal-radius', `${-feather}px`);
       setPhase('landing');
-      animations = moveLayers(source, true);
+      revealOpening();
+      if (!automatic) animations = moveLayers(true);
       let start;
       let lastPaint = -Infinity;
       let opticalRest = false;
@@ -344,11 +352,11 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
     }
 
     function startEntry() {
-      let flight = traceFor(source);
+      let flight = traceFor(source, automatic);
       let length;
       setTrace(flight);
       paintPulse(flight.x, flight.y);
-      animations = moveLayers(source, false);
+      if (!automatic) animations = moveLayers(false);
       let first;
       function enter(now) {
         if (!active) return;
@@ -357,7 +365,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
         const t = clamp(elapsed / 940, 0, 1);
         const fired = smooth((elapsed - 110) / 830);
         if (flight.width !== window.innerWidth || flight.height !== window.innerHeight) {
-          flight = traceFor(source);
+          flight = traceFor(source, automatic);
           length = undefined;
           trail = [];
           if (path.current) {
@@ -385,6 +393,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
     function reduce() { if (motion.matches) restPixel('reduced_motion'); }
 
     node.showModal();
+    if (automatic) document.documentElement.dataset.signalOpening = 'playing';
     label.current?.focus({ preventScroll: true });
     motion.addEventListener('change', reduce);
     if (motion.matches) {
@@ -420,15 +429,23 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       motion.removeEventListener('change', reduce);
       node.close();
     };
-  }, [finish, pathType, source]);
+  }, [automatic, finish, pathType, source]);
+
+  function dismiss() {
+    if (restoreScroll.current !== null) window.scrollTo({ top: restoreScroll.current, behavior: 'instant' });
+    cancel();
+  }
 
   return (
-    <dialog ref={dialog} className={styles.dialog} data-phase={phase} aria-labelledby="signal-title"
+    <dialog ref={dialog} className={styles.dialog} data-phase={phase}
+      data-opening={automatic ? '' : undefined} aria-labelledby="signal-title"
       onCancel={(event) => {
         event.preventDefault();
-        if (restoreScroll.current !== null) window.scrollTo({ top: restoreScroll.current, behavior: 'instant' });
-        cancel();
-      }}>
+        dismiss();
+      }}
+      onClick={automatic ? dismiss : undefined}
+      onWheel={automatic ? dismiss : undefined}
+      onTouchMove={automatic ? dismiss : undefined}>
       <h2 className="sr-only" id="signal-title" tabIndex={-1} ref={label}>Follow the Signal</h2>
       <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
       {phase === 'landing' && <div className={styles.rasterEdge} aria-hidden="true" />}

@@ -29,6 +29,8 @@ assert.equal(analytics.event('writing_search', {placement:'archive', result_coun
 assert.equal(analytics.event('signal_result', {path_type:'cold', result:'fallback'}), true);
 assert.equal(analytics.event('signal_hint_shown', {placement:'home'}), true);
 assert.equal(analytics.event('signal_start', {path_type:'cold', discovery:'after_hint'}), true);
+assert.equal(analytics.event('signal_start', {path_type:'cold', discovery:'autoplay'}), true);
+assert.equal(commands.at(-1)[2].discovery, 'autoplay');
 assert.equal(analytics.event('constructor'), false);
 assert.equal(analytics.event('anything_else', {}), false);
 assert.equal(analytics.pageView(site+'/blogs', {title:'Writing'}), true);
