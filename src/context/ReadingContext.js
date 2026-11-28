@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 /* global Map, Set */
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 const ReadingContext = createContext();
@@ -45,6 +46,7 @@ export function ReadingProvider({ children }) {
       /* Preserve this visit's list if reading storage fails. */
     }
     const active = !latest.includes(slug);
+    trackSiteEvent('article_bookmark', { content_id: slug, result: active ? 'saved' : 'removed' });
     pending.current.set(slug, active);
     const next = applyPending(latest, pending.current);
     current.current = next;

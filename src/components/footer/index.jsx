@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import Link from 'next/link';
 import { Arrow } from '@/components/ui';
 import styles from '@/styles/footer.module.css';
@@ -7,7 +8,7 @@ export default function Footer() {
       <div className="footer-top">
         <div className={styles.contact}>
           <h2>Get in touch</h2>
-          <a className="contact-link" href="mailto:vikramkangotra8055@gmail.com">
+          <a className="contact-link" href="mailto:vikramkangotra8055@gmail.com" onClick={() => trackSiteEvent('contact_click', { placement: 'footer' })}>
             Send me an email <Arrow diagonal />
           </a>
         </div>

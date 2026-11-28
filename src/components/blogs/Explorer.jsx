@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -77,7 +78,11 @@ export default function Explorer({ blogs }) {
         </p>
         <div className={styles.archiveCopy}>
           <Heading>
-            <Link href={`/blogs/${blog.slug}`}>{blog.title}</Link>
+            <Link href={`/blogs/${blog.slug}`} onClick={() => {
+              if (query) trackSiteEvent('writing_search_select', {
+                placement: 'archive_search', content_id: blog.slug, result_count: results.length,
+              });
+            }}>{blog.title}</Link>
           </Heading>
           <p>{blog.dek || blog.excerpt}</p>
           {subject && !filteredTopic && (
@@ -117,7 +122,11 @@ export default function Explorer({ blogs }) {
         aria-label="Search writing"
         onSubmit={(event) => {
           event.preventDefault();
-          setFilters({ q: draft.trim() });
+          const value = draft.trim();
+          if (value) trackSiteEvent('writing_search', {
+            placement: 'archive', result_count: rankWriting(matchingFilters, value).length,
+          });
+          setFilters({ q: value });
         }}
       >
         <label>

@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -25,6 +26,11 @@ export default function QuickSearch({ blogs = [], onOpen }) {
     if (resultList.current) resultList.current.scrollTop = 0;
     input.current?.focus({ preventScroll: true });
   }, [onOpen]);
+  const recordSelection = (slug) => {
+    if (trimmed) trackSiteEvent('writing_search_select', {
+      placement: 'quick_search', content_id: slug, result_count: matches.length,
+    });
+  };
   function closeForResult(event) {
     if (event && (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     following.current = true;
@@ -73,7 +79,9 @@ export default function QuickSearch({ blogs = [], onOpen }) {
     }
     if (event.key === 'Enter' && document.activeElement === input.current) {
       event.preventDefault();
+      if (trimmed) trackSiteEvent('writing_search', { placement: 'quick_search', result_count: matches.length });
       if (results.length) {
+        recordSelection(results[0].slug);
         closeForResult();
         router.push(`/blogs/${results[0].slug}`);
       }
@@ -161,7 +169,7 @@ export default function QuickSearch({ blogs = [], onOpen }) {
               className="quick-result"
               key={blog.slug}
               href={`/blogs/${blog.slug}`}
-              onClick={closeForResult}
+              onClick={(event) => { recordSelection(blog.slug); closeForResult(event); }}
             >
               <span>{blog.title}</span>
               <small>{topicsFor(blog.slug).join(' / ')}</small>

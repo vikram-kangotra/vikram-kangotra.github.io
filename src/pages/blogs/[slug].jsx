@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -104,6 +105,30 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, relat
   const [active, setActive] = useState('');
   const [expandedSections, setExpandedSections] = useState({});
   const [progress, setProgress] = useState(0);
+  const readingProgress = useRef(0);
+  readingProgress.current = progress;
+  useEffect(() => {
+    let visibleMs = 0;
+    let last = performance.now();
+    let visible = !document.hidden;
+    let sent = false;
+    const check = () => {
+      const now = performance.now();
+      if (visible) visibleMs += now - last;
+      visible = !document.hidden;
+      last = now;
+      if (!sent && visible && visibleMs >= 15000 && readingProgress.current >= 75) {
+        sent = trackSiteEvent('article_engaged', { content_id: frontmatter.slug });
+      }
+      if (sent) window.clearInterval(interval);
+    };
+    const interval = window.setInterval(check, 1000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [frontmatter.slug]);
   const [focus, setFocus] = useState(false);
   const [size, setSize] = useState('normal');
   const [shareLabel, setShareLabel] = useState('Copy link');
@@ -326,6 +351,7 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, relat
           </nav>
           <a
             className={styles.replyLink}
+            onClick={() => trackSiteEvent('contact_click', { placement: 'article' })}
             href={`mailto:vikramkangotra8055@gmail.com?subject=${encodeURIComponent(frontmatter.title)}`}
           >
             Reply by email <Arrow diagonal />

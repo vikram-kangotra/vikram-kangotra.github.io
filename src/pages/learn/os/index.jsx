@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 /* global Set */
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -195,7 +196,11 @@ export default function Course({ roadmap, lessonCount, courseTitle }) {
                 ? `${readingCount(next, progress[next.slug])} of ${next.lessons} lessons read in this chapter.`
                 : 'Meet the CPU and run your first program.'}
             </p>
-            <Link prefetch={false} href={`/learn/os/${next.slug}`} className={styles.resumeLink}>
+            <Link prefetch={false} href={`/learn/os/${next.slug}`} className={styles.resumeLink}
+              onClick={() => trackSiteEvent('course_entry_click', {
+                content_id: next.slug,
+                result: done === roadmap.length ? 'revisit' : started ? 'resume' : 'start',
+              })}>
               {done === roadmap.length
                 ? 'Revisit a chapter'
                 : started

@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -80,7 +81,7 @@ export default function Navbar({ blogs }) {
           >
             OS course
           </Link>
-          <a href="mailto:vikramkangotra8055@gmail.com" className="nav-contact">
+          <a href="mailto:vikramkangotra8055@gmail.com" onClick={() => trackSiteEvent('contact_click', { placement: 'header' })} className="nav-contact">
             Contact
           </a>
         </div>

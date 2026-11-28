@@ -184,7 +184,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       return landingPoint(source, title);
     }
 
-    function restPixel() {
+    function restPixel(result = 'fallback') {
       if (!active) return;
       outbound = false;
       window.cancelAnimationFrame(frame);
@@ -196,7 +196,7 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       window.clearTimeout(timer);
       paintPulse(point.x, point.y, .58);
       setPhase('still');
-      timer = window.setTimeout(finish, 400);
+      timer = window.setTimeout(() => finish(result), 400);
     }
 
     function drawSafely(options) {
@@ -382,13 +382,13 @@ export default function InsideChip({ source, pathType, finish, cancel }) {
       frame = requestAnimationFrame(enter);
     }
 
-    function reduce() { if (motion.matches) restPixel(); }
+    function reduce() { if (motion.matches) restPixel('reduced_motion'); }
 
     node.showModal();
     label.current?.focus({ preventScroll: true });
     motion.addEventListener('change', reduce);
     if (motion.matches) {
-      restPixel();
+      restPixel('reduced_motion');
     } else {
       startEntry();
       // If the graphics chunk is slow or unavailable, still complete the journey.

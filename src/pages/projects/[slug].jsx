@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import { getAllBlogs } from '@/utils/mdx';
 import Link from 'next/link';
 import { useId, useState } from 'react';
@@ -84,6 +85,7 @@ export default function Project({ project, relatedPost }) {
           <a
             className={styles.source}
             href={project.href}
+            onClick={() => trackSiteEvent('project_source_click', { content_id: project.slug })}
             target="_blank"
             rel="noopener noreferrer"
           >

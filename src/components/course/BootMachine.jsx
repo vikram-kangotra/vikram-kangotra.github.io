@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 /* global Uint8Array */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -255,6 +256,9 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
     if (!preserveProgress && (guided || challengeEnabled)) callbacks.current.onInvalidate?.();
   }
   function finishTestReport(report) {
+    trackSiteEvent('course_checkpoint_result', {
+      content_id: chapterSlug, step_number: guided.stepIndex + 1, result: report.passed ? 'passed' : 'failed',
+    });
     setVerified(report.passed);
     setFeedback(report.passed ? 'Checkpoint passed. Continue the lesson when you are ready.' : 'Your code did not pass all machine cases. Inspect the failed checks and try again.');
     if (report.passed) { guided.onPassed?.(); guided.onBoot?.(); }
@@ -569,6 +573,9 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
       }
     } catch (caught) {
       if (!controller.signal.aborted && mounted.current) {
+        if (!preview) trackSiteEvent('course_checkpoint_result', {
+          content_id: chapterSlug, step_number: checkpoint + 1, result: 'error',
+        });
         setFeedback(`${preview ? 'Sample run' : 'Submission'} could not finish: ${caught.message}`);
         setError(true); setStatus(caught.message);
       }
@@ -581,7 +588,13 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
   async function runSample() {
     if (!canRunWorkspace || !restored || busy || testing || stopping || Object.keys(activity.current).length || submission.current || grader.current) return;
     if (isCExercise) { invalidate({ preserveProgress: true }); await testBehavior({ preview: true }); }
-    else await compile();
+    else {
+      const result = await compile();
+      if (playground && mounted.current) trackSiteEvent('playground_run_result', {
+        workspace_kind: example === 'kernel' ? 'kernel' : example === 'challenge' ? 'boot_sector' : 'assembly',
+        result: result ? 'booted' : 'not_booted',
+      });
+    }
   }
   async function submitCheckpoint() {
     if (!guided?.ready || !restored || busy || testing || stopping || Object.keys(activity.current).length || submission.current || grader.current) return;
@@ -601,6 +614,9 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
       const directFunction = isCExercise || guided.step.tests?.learnerHelpers;
       if (!directFunction) {
         const built = await compile({ submissionController: controller });
+        if (!built && currentSubmission(controller)) trackSiteEvent('course_checkpoint_result', {
+          content_id: chapterSlug, step_number: controller.checkpoint + 1, result: 'error',
+        });
         if (!built || !currentSubmission(controller)) return;
       }
       if (!currentSubmission(controller)) return;

@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import Link from 'next/link';
 import { useRef } from 'react';
 import dayjs from 'dayjs';
@@ -55,7 +56,7 @@ export default function Home({ blogs }) {
               <a className={styles.primary} href="#about">
                 Get to know me
               </a>
-              <a className={styles.secondary} href="mailto:vikramkangotra8055@gmail.com">
+              <a className={styles.secondary} href="mailto:vikramkangotra8055@gmail.com" onClick={() => trackSiteEvent('contact_click', { placement: 'home' })}>
                 Say hello
               </a>
             </div>

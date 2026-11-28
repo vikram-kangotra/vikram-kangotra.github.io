@@ -1,3 +1,4 @@
+import { trackSiteEvent } from '@/analytics/site.mjs';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import styles from './signal.module.css';
@@ -28,23 +29,27 @@ export function SignalProvider({ children }) {
 
   const launch = useCallback((source) => {
     origin.current = source;
+    trackSiteEvent('signal_start', { path_type: route.current });
     setOpen(true);
   }, []);
 
-  const cancel = useCallback(() => {
+  const close = useCallback((result) => {
     const trigger = origin.current;
+    origin.current = null;
+    if (trigger) trackSiteEvent('signal_result', { path_type: route.current, result });
     setOpen(false);
     requestAnimationFrame(() => { if (trigger?.isConnected) trigger.focus({ preventScroll: true }); });
   }, []);
 
-  const finish = useCallback(() => {
-    route.current = route.current === 'cold' ? 'warm' : 'cold';
-    cancel();
-  }, [cancel]);
+  const cancel = useCallback(() => close('dismissed'), [close]);
+  const finish = useCallback((result = 'completed') => {
+    close(result);
+    if (result === 'completed') route.current = route.current === 'cold' ? 'warm' : 'cold';
+  }, [close]);
 
   useEffect(() => {
     if (!open) return;
-    const onNavigate = () => setOpen(false);
+    const onNavigate = () => close('navigation');
     const root = document.documentElement;
     const gutter = window.innerWidth - root.clientWidth;
     // Preserve page geometry without reserving a strip in the dialog's top layer.
@@ -56,7 +61,7 @@ export function SignalProvider({ children }) {
       root.style.removeProperty('--signal-scrollbar');
       events.off('routeChangeStart', onNavigate);
     };
-  }, [events, open]);
+  }, [close, events, open]);
 
   return (
     <SignalContext.Provider value={launch}>

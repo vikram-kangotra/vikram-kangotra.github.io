@@ -9,7 +9,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "test:analytics": "node scripts/test-site-analytics.mjs"
   },
   "dependencies": {
     "@code-hike/mdx": "^0.10.0-next.1",
