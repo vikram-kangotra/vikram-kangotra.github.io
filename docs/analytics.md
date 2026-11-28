@@ -38,13 +38,14 @@ See [Google’s manual page view guidance](https://developers.google.com/analyti
   `course_checkpoint_result` when checking a submission, and
   `playground_run_result` after an emulator attempt. No learner code,
   project contents, workspace IDs, or diagnostic text is included.
-- **Follow the Signal** — `signal_start` and `signal_result`, with cold/warm
-  path and outcome. Completed, dismissed, route change, reduced motion, and
-  renderer fallback are separate outcomes. The animation design is unchanged.
+- **Follow the Signal** — `signal_hint_shown` when the one-time homepage pulse
+  plays, `signal_start` with cold/warm path and whether it followed the hint,
+  and `signal_result` with outcome. Completed, dismissed, route change,
+  reduced motion, and renderer fallback are separate outcomes.
 
 For breakdowns in Explorations, register only the event-scoped dimensions you
 need, such as `site_section`, `content_id`, `placement`, `result`,
-`path_type`, or `workspace_kind`. These custom parameters appear in the
+`path_type`, `discovery`, or `workspace_kind`. These custom parameters appear in the
 events before any reporting dimensions are registered.
 
 ## Local test

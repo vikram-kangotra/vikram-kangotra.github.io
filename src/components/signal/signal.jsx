@@ -5,13 +5,67 @@ import styles from './signal.module.css';
 import InsideChip from './inside-chip';
 
 const SignalContext = createContext(null);
+const hintKey = 'vk-signal-hint-v1';
+let hintHandled = false;
+
+function hasHandledHint() {
+  if (hintHandled) return true;
+  try { return window.localStorage.getItem(hintKey) === '1'; }
+  catch { return false; }
+}
+
+function rememberHint() {
+  hintHandled = true;
+  try { window.localStorage.setItem(hintKey, '1'); }
+  catch { /* Remember it for this visit if storage is unavailable. */ }
+}
 
 export function SignalTrigger() {
   const launch = useContext(SignalContext);
+  const { pathname } = useRouter();
+  const [hinted, setHinted] = useState(false);
+  const shownHere = useRef(false);
+
+  useEffect(() => {
+    setHinted(false);
+    shownHere.current = false;
+    if (pathname !== '/' || hasHandledHint()) return undefined;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer;
+    const eligible = () => !motion.matches && !document.hidden && window.scrollY < 80 && !hasHandledHint();
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (!eligible()) return;
+      timer = window.setTimeout(() => {
+        if (!eligible() || document.querySelector('dialog[open]')) return;
+        rememberHint();
+        shownHere.current = true;
+        setHinted(true);
+        trackSiteEvent('signal_hint_shown', { placement: 'home' });
+      }, 3800);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    window.addEventListener('scroll', schedule, { passive: true });
+    motion.addEventListener('change', schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+      window.removeEventListener('scroll', schedule);
+      motion.removeEventListener('change', schedule);
+    };
+  }, [pathname]);
+
   return (
     <button type="button" className={styles.trigger} title="Follow the Signal"
       aria-label="Follow the Signal" aria-haspopup="dialog" data-signal-trigger=""
-      onClick={(event) => launch(event.currentTarget)}>
+      data-signal-hint={hinted ? '' : undefined}
+      onClick={(event) => {
+        rememberHint();
+        setHinted(false);
+        launch(event.currentTarget, shownHere.current ? 'after_hint' : 'unprompted');
+        shownHere.current = false;
+      }}>
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
         <rect x="5.5" y="5.5" width="13" height="13" rx="1" />
         <rect x="9" y="9" width="6" height="6" rx=".45" />
@@ -27,9 +81,9 @@ export function SignalProvider({ children }) {
   const origin = useRef(null);
   const route = useRef('cold');
 
-  const launch = useCallback((source) => {
+  const launch = useCallback((source, discovery) => {
     origin.current = source;
-    trackSiteEvent('signal_start', { path_type: route.current });
+    trackSiteEvent('signal_start', { path_type: route.current, discovery });
     setOpen(true);
   }, []);
 

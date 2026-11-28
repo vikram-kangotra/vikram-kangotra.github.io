@@ -16,7 +16,8 @@ const schemas = {
   course_entry_click: { content_id: isSlug, result: oneOf('start', 'resume', 'revisit') },
   course_checkpoint_result: { content_id: isSlug, step_number: smallCount, result: oneOf('passed', 'failed', 'error') },
   playground_run_result: { workspace_kind: oneOf('assembly', 'boot_sector', 'kernel'), result: oneOf('booted', 'not_booted') },
-  signal_start: { path_type: oneOf('cold', 'warm') },
+  signal_hint_shown: { placement: oneOf('home') },
+  signal_start: { path_type: oneOf('cold', 'warm'), discovery: oneOf('after_hint', 'unprompted') },
   signal_result: { path_type: oneOf('cold', 'warm'), result: oneOf('completed', 'dismissed', 'navigation', 'reduced_motion', 'fallback') },
 };
 

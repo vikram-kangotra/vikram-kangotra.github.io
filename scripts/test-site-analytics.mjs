@@ -11,7 +11,7 @@ const commands = [];
 const analytics = createSiteAnalytics((...args) => commands.push(args));
 const site = 'https://vikramkangotra.com';
 const pages = () => commands.filter(([command, name]) => command === 'event' && name === 'page_view');
-assert.equal(analytics.event('signal_start', { path_type: 'cold' }), false);
+assert.equal(analytics.event('signal_start', { path_type: 'cold', discovery: 'unprompted' }), false);
 assert.equal(analytics.pageView(site+'/?utm_source=release&q=private%40example.org&utm_term=private%40example.org#about', {
   title: 'Home', referrer: 'https://referrer.test/private?email=secret',
 }), true);
@@ -27,6 +27,8 @@ assert.equal(analytics.event('article_bookmark', {content_id:'before-the-operati
 assert.equal(analytics.event('article_bookmark', {content_id:'private@example.com', result:'saved'}), false);
 assert.equal(analytics.event('writing_search', {placement:'archive', result_count:0}), true);
 assert.equal(analytics.event('signal_result', {path_type:'cold', result:'fallback'}), true);
+assert.equal(analytics.event('signal_hint_shown', {placement:'home'}), true);
+assert.equal(analytics.event('signal_start', {path_type:'cold', discovery:'after_hint'}), true);
 assert.equal(analytics.event('constructor'), false);
 assert.equal(analytics.event('anything_else', {}), false);
 assert.equal(analytics.pageView(site+'/blogs', {title:'Writing'}), true);
