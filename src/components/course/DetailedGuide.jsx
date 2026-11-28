@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { FiArrowLeft, FiArrowRight } from 'react-icons/fi';
 import { Flowchart } from './LessonDepth';
 import flowStyles from './lesson-depth.module.css';
 import styles from './detailed-guide.module.css';
@@ -9,7 +10,55 @@ function Inline({ text = '' }) {
 function Paragraphs({ items = [] }) { return items.map((text, i) => <p key={i}><Inline text={text} /></p>); }
 
 function DataTable({ block }) {
-  return <div className={styles.tableScroll} role="region" aria-label={block.caption} tabIndex={0}><table><caption>{block.caption}</caption><thead><tr>{block.columns.map((cell, i) => <th key={i} scope="col"><Inline text={cell} /></th>)}</tr></thead><tbody>{block.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => c === 0 ? <th key={c} scope="row"><Inline text={cell} /></th> : <td key={c}><Inline text={cell} /></td>)}</tr>)}</tbody></table></div>;
+  const id = useId();
+  const scrollRef = useRef(null);
+  const [edges, setEdges] = useState(null);
+  const canScrollBack = edges?.back ?? false;
+  const canScrollForward = edges?.forward ?? false;
+  const scrollable = canScrollBack || canScrollForward;
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    function measure() {
+      const max = Math.max(0, scroll.scrollWidth - scroll.clientWidth);
+      const back = scroll.scrollLeft > 1;
+      const forward = max - scroll.scrollLeft > 1;
+      setEdges(previous => previous?.back === back && previous?.forward === forward ? previous : { back, forward });
+    }
+    scroll.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(scroll);
+    if (scroll.firstElementChild) observer?.observe(scroll.firstElementChild);
+    measure();
+    return () => {
+      scroll.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, []);
+
+  function move(direction) {
+    const scroll = scrollRef.current;
+    if (!scroll || !(direction < 0 ? canScrollBack : canScrollForward)) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroll.scrollBy({ left: direction * Math.max(80, scroll.clientWidth - 40), behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
+
+  return <figure className={styles.tableFrame} data-course-table>
+    <figcaption id={`${id}-caption`}>{block.caption}</figcaption>
+    {scrollable && <div className={styles.tableControls} role="group" aria-label="Table scroll controls">
+      <span aria-hidden="true">Scroll columns</span>
+      <button type="button" aria-label="Show previous columns" aria-controls={`${id}-scroll`} aria-disabled={!canScrollBack} onClick={() => move(-1)}><FiArrowLeft aria-hidden="true" /></button>
+      <button type="button" aria-label="Show next columns" aria-controls={`${id}-scroll`} aria-disabled={!canScrollForward} onClick={() => move(1)}><FiArrowRight aria-hidden="true" /></button>
+    </div>}
+    <div id={`${id}-scroll`} ref={scrollRef} className={styles.tableScroll} role="region" aria-labelledby={`${id}-caption`} tabIndex={edges === null || scrollable ? 0 : undefined}>
+      <table aria-labelledby={`${id}-caption`}>
+        <thead><tr>{block.columns.map((cell, i) => <th key={i} scope="col"><Inline text={cell} /></th>)}</tr></thead>
+        <tbody>{block.rows.map((row, r) => <tr key={r}>{row.map((cell, c) => c === 0 ? <th key={c} scope="row"><Inline text={cell} /></th> : <td key={c}><Inline text={cell} /></td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  </figure>;
 }
 
 function BitLayout({ block }) {
@@ -57,7 +106,7 @@ export function TopicExercises({ topics = [] }) {
     } catch (failure) { setError(failure.message); }
   }
   if (!exercises.length) return null;
-  return <section className={styles.guide} aria-label="Further practice"><h3>Further practice</h3><p>These design and trace exercises deepen this lesson. Compare your reasoning with the worked solution. They do not change checkpoint progress.</p>{error && <p role="alert">{error}</p>}{exercises.map((exercise, i) => <section key={i} className={styles.exercise}><span className={styles.eyebrow}>{exercise.topicTitle}</span><h4>{exercise.title}</h4><p><Inline text={exercise.prompt} /></p><ol>{exercise.tasks.map((task, j) => <li key={j}><Inline text={task} /></li>)}</ol>{exercise.starterFiles && <button type="button" onClick={() => openCopy(exercise, false)}>Open exercise in playground</button>}<details><summary>Show worked solution and checks</summary><Paragraphs items={exercise.solution} /><ul>{exercise.checks.map((check, j) => <li key={j}><Inline text={check} /></li>)}</ul>{exercise.solutionFiles && <button type="button" onClick={() => openCopy(exercise, true)}>Open solution in playground</button>}</details></section>)}</section>;
+  return <section className={styles.guide} aria-label="Further practice"><h3>Further practice</h3><p>These design and trace exercises deepen this lesson. Compare your reasoning with the worked solution. They do not change checkpoint progress.</p>{error && <p role="alert">{error}</p>}{exercises.map((exercise, i) => <section key={i} className={styles.exercise}><h4>{exercise.title}</h4>{topics.length > 1 && <p className={styles.exerciseSource}>From {exercise.topicTitle}</p>}<p><Inline text={exercise.prompt} /></p><ol>{exercise.tasks.map((task, j) => <li key={j}><Inline text={task} /></li>)}</ol>{exercise.starterFiles && <button type="button" onClick={() => openCopy(exercise, false)}>Open exercise in playground</button>}<details><summary>Show worked solution and checks</summary><Paragraphs items={exercise.solution} /><ul>{exercise.checks.map((check, j) => <li key={j}><Inline text={check} /></li>)}</ul>{exercise.solutionFiles && <button type="button" onClick={() => openCopy(exercise, true)}>Open solution in playground</button>}</details></section>)}</section>;
 }
 
 export default function DetailedGuide({ topics = [], onPractice, lessonTopic = false, hideHeading = false }) {

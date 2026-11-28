@@ -97,11 +97,17 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         return None
 
     def send_head(self):
+        status = 200
         try:
             path = self.resolve_file()
             if path is None:
-                self.send_error(404, 'File not found')
-                return None
+                root = Path(self.directory).resolve()
+                fallback = (root / '404.html').resolve()
+                if 'text/html' not in self.headers.get('Accept', '') or not fallback.is_relative_to(root) or not fallback.is_file():
+                    self.send_error(404, 'File not found')
+                    return None
+                path = fallback
+                status = 404
             stream = path.open('rb')
         except (OSError, ValueError, UnicodeError):
             self.send_error(404, 'File not found')
@@ -129,7 +135,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
             fingerprinted = (parts[:2] == ('_next', 'static') and (
                 re.search(r'(?:^|[-.])[a-f0-9]{8,}(?=\.)', path.name)
                 or (len(parts) == 4 and parts[3] in ('_buildManifest.js', '_ssgManifest.js'))))
-            cache_control = 'public, max-age=31536000, immutable' if fingerprinted else 'no-cache'
+            cache_control = 'no-store' if status == 404 else 'public, max-age=31536000, immutable' if fingerprinted else 'no-cache'
             not_modified = False
             match = self.headers.get('If-None-Match')
             if match is not None:
@@ -141,7 +147,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
                 except (ValueError, TypeError, OverflowError):
                     pass
 
-            if not_modified:
+            if status == 200 and not_modified:
                 self.send_response(304)
                 self.send_header('ETag', etag)
                 self.send_header('Cache-Control', cache_control)
@@ -156,7 +162,7 @@ class PreviewHandler(SimpleHTTPRequestHandler):
                 stream.close()
                 stream = io.BytesIO(body)
                 length = len(body)
-            self.send_response(200)
+            self.send_response(status)
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(length))
             self.send_header('Last-Modified', self.date_time_string(stat.st_mtime))

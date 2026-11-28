@@ -1,0 +1,130 @@
+.trigger {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--control-edge);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.trigger:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.scrollLock { overflow: hidden; }
+.scrollLock body { padding-inline-end: var(--signal-scrollbar, 0px); }
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+}
+.dialog::backdrop { inset: 0; width: 100vw; height: 100dvh; background: transparent; }
+.dialog[data-phase='entering']::backdrop { animation: enter-shadow .94s ease-in both; }
+.dialog[data-phase='crossing']::backdrop { background: #101b256b; }
+.dialog[data-phase='die']::backdrop { background: #0c131c; }
+.canvas, .trace, .ray { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.canvas { opacity: 0; }
+.dialog:is([data-phase='crossing'], [data-phase='die']) .canvas { opacity: 1; }
+.dialog[data-phase='landing'] .canvas {
+  opacity: 1;
+  mask-image: radial-gradient(circle at var(--reveal-x) var(--reveal-y),
+    transparent max(0px, var(--reveal-radius)),
+    #000 max(0px, calc(var(--reveal-radius) + var(--reveal-feather))));
+}
+.rasterEdge {
+  --raster: #ffc48a9c;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--reveal-edge, 0);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 7px, var(--raster) 7px 8px),
+    repeating-linear-gradient(90deg, transparent 0 7px, var(--raster) 7px 8px);
+  mask-image: radial-gradient(circle at var(--reveal-x) var(--reveal-y),
+    transparent max(0px, calc(var(--reveal-radius) - 16px)),
+    #000 max(0px, calc(var(--reveal-radius) + 7px)),
+    transparent max(0px, calc(var(--reveal-radius) + 36px)));
+}
+.dialog[data-paper='true'] .rasterEdge { --raster: #cf762766; }
+
+.flightLine {
+  stroke: #ffad56;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.dialog[data-paper='true'] .flightLine { animation: copper-trace .92s linear both; }
+.launchRing {
+  stroke: #ffb273;
+  fill: none;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: launch-ring .30s ease-out both;
+}
+.dialog[data-paper='true'] .launchRing { stroke: #a5512d; }
+@keyframes launch-ring {
+  from { transform: scale(.45); opacity: .85; }
+  to { transform: scale(2.05); opacity: 0; }
+}
+.cutSeam {
+  stroke: #efba8b;
+  stroke-width: 1.5;
+  fill: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px #fb884c) drop-shadow(0 0 15px #d87c4838);
+}
+.dialog[data-paper='true'] .cutSeam { stroke: #ba5d38; }
+.rayTail, .rayBloom {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  opacity: 0;
+}
+.rayTail { stroke-width: 1.6; }
+.rayBloom { stroke-width: 5; filter: blur(1.5px); }
+.pixel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  opacity: 0;
+  background: #ffdeb4;
+  box-shadow: 0 0 4px 2px #ffd29a9c, 0 0 13px 4px #ff944776, 0 0 28px 6px #ffad5633;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+@keyframes enter-shadow {
+  0%, 17% { background: #08101800; }
+  64% { background: #08101836; }
+  100% { background: #101b256b; }
+}
+@keyframes copper-trace {
+  0%, 25% { stroke: #ac4e25; }
+  100% { stroke: #ffad56; }
+}
+@supports not (mask-image: radial-gradient(#000, transparent)) {
+  .dialog[data-phase='landing'] .canvas { animation: close-die 1.35s ease-in-out both; }
+  .rasterEdge { display: none; }
+  @keyframes close-die {
+    0%, 43% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog *, .dialog::backdrop { animation: none !important; }
+}
+@media print { .trigger, .dialog { display: none; } }

@@ -1,190 +1,131 @@
 import Link from 'next/link';
+import { useRef } from 'react';
 import dayjs from 'dayjs';
-import { SEO, Eyebrow, Arrow } from '@/components/ui';
+import { SEO, Arrow } from '@/components/ui';
+import styles from '@/styles/workbench.module.css';
 import ProjectCard from '@/components/projects/project-card';
+import ScrollStory from '@/components/home/scroll-story';
 import projects from '@/constants/projects';
-import { topicsFor } from '@/constants/topics';
 import { getAllBlogs } from '@/utils/mdx';
 import { SaveButton } from '@/context/ReadingContext';
 
+function HomeNote({ blog, subject, lead = false }) {
+  return (
+    <article className={styles.homeNote} data-lead={lead ? '' : undefined} data-scroll-reveal>
+      <div className={styles.noteMeta}>
+        <span>{subject}</span>
+        <time dateTime={blog.publishedAt}>{dayjs(blog.publishedAt).format('MMM D, YYYY')}</time>
+        <span>{blog.readingTime}</span>
+      </div>
+      <h3><Link href={`/blogs/${blog.slug}`}>{blog.title} <Arrow /></Link></h3>
+      <p>{blog.dek || blog.excerpt}</p>
+      <SaveButton slug={blog.slug} title={blog.title} />
+    </article>
+  );
+}
+
 export default function Home({ blogs }) {
+  const storyRef = useRef(null);
+  const featured = blogs.find((blog) => blog.featured);
+  const selectedNotes = [
+    { slug: 'wraping-up-gsoc-2024-with-videolan', subject: 'WebAssembly' },
+    { slug: 'a-twist-of-fate', subject: 'Desktop apps' },
+  ].flatMap(({ slug, subject }) => {
+    const blog = blogs.find((item) => item.slug === slug && item.slug !== featured?.slug);
+    return blog ? [{ blog, subject }] : [];
+  });
   const selectedProjects = projects.filter((project) =>
-    ['proto-rs', 'zenos'].includes(project.slug)
+    ['proto-rs', 'wirebyte'].includes(project.slug)
   );
   return (
     <>
       <SEO
-        title="Vikram Kangotra: Software, from first principles"
-        description="Software engineer exploring Rust, compilers, WebAssembly, and operating systems. Explore my projects, open-source notes, and interactive OS course."
+        title="Vikram Kangotra — Software engineer"
+        description="I’m Vikram Kangotra. I build to understand how software works, and share what I learn so the next curious person has somewhere to start."
       />
-      <div className="shell notebook-home">
-        <section className="home-intro" aria-labelledby="home-title">
-          <div>
-            <Eyebrow>VIKRAM KANGOTRA / SOFTWARE ENGINEER</Eyebrow>
-            <h1 id="home-title">
-              Curiosity,
-              <br />
-              <span>turned into code.</span>
-            </h1>
-            <p>
-              I’m Vikram. I build software to understand how it works, from compilers and network
-              tools to the systems underneath.
+      <div className={styles.home} ref={storyRef}>
+        <ScrollStory storyRef={storyRef} />
+        <section className={styles.hero} aria-labelledby="home-title">
+          <h1 className={styles.name} id="home-title">Vikram Kangotra</h1>
+          <div className={styles.intro}>
+            <p className={styles.lead}>
+              I’m a software engineer. I like finding out what happens one layer down.
             </p>
-            <div className="home-actions">
-              <Link className="button button-primary" href="/projects">
-                Explore my projects <Arrow />
-              </Link>
-              <Link className="text-link" href="/blogs">
-                Read the notebook <Arrow />
-              </Link>
+            <div className={styles.actions}>
+              <a className={styles.primary} href="#about">
+                Get to know me
+              </a>
+              <a className={styles.secondary} href="mailto:vikramkangotra8055@gmail.com">
+                Say hello
+              </a>
             </div>
           </div>
-          <nav className="home-index" aria-label="Start exploring">
-            <Eyebrow>A FEW PLACES TO START</Eyebrow>
-            <Link href="/projects">
-              <span className="home-index-number" aria-hidden="true">
-                01
-              </span>
-              <span>
-                <strong>The workbench</strong>
-                <small>Compilers, systems, and experiments</small>
-              </span>
-              <Arrow />
-            </Link>
-            <Link href="/blogs?topic=VideoLAN">
-              <span className="home-index-number" aria-hidden="true">
-                02
-              </span>
-              <span>
-                <strong>Open-source field notes</strong>
-                <small>Two summers building with VideoLAN</small>
-              </span>
-              <Arrow />
-            </Link>
-            <Link href="/learn/os" prefetch={false}>
-              <span className="home-index-number" aria-hidden="true">
-                03
-              </span>
-              <span>
-                <strong>Build an operating system</strong>
-                <small>An interactive course, in your browser</small>
-              </span>
-              <Arrow />
-            </Link>
-          </nav>
         </section>
 
-        <section className="home-work" aria-labelledby="selected-work-title">
-          <div className="home-section-heading">
-            <div>
-              <Eyebrow>SELECTED WORK</Eyebrow>
-              <h2 id="selected-work-title">Built to understand.</h2>
-            </div>
-            <Link className="text-link" href="/projects">
-              All {projects.length} projects <Arrow />
-            </Link>
-          </div>
-          <div className="project-grid">
-            {selectedProjects.map((project) => (
-              <ProjectCard
-                heading="h3"
-                key={project.slug}
-                project={project}
-                index={projects.indexOf(project)}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section className="home-course" aria-labelledby="course-title">
-          <div className="course-note" aria-hidden="true">
-            <span>THE FIRST INSTRUCTION</span>
-            <code>
-              <b>mov</b> ax, 0x07c0
-              <br />
-              <b>mov</b> ds, ax
-              <br />
-              <span>; start from the beginning</span>
-            </code>
-          </div>
-          <div>
-            <Eyebrow>LEARN BY DOING</Eyebrow>
-            <h2 id="course-title">From bits to a booting machine.</h2>
-            <p>
-              Build an operating system from scratch. Read the lessons, write assembly, and run your
-              code in the browser.
+        <section id="about" className={styles.about} aria-labelledby="about-title" tabIndex={-1}>
+          <h2 id="about-title" data-scroll-reveal>I learn by building.</h2>
+          <div className={styles.aboutCopy}>
+            <p className={styles.aboutOpening} data-scroll-reveal>
+              I like the moment when a black box stops being one.
             </p>
-            <Link href="/learn/os" prefetch={false} className="text-link">
-              Explore the OS course <Arrow />
-            </Link>
+            <p>
+              When I wanted to know how a line of code turns into instructions, I built a small
+              compiler. Building one gave me something I could poke at. I could change one thing,
+              see what broke, and figure out why.
+            </p>
+            <p>
+              Once something makes sense, I write down the part I wish someone had explained
+              to me. I hope it gives the next person with the same question somewhere to start.
+            </p>
+            <a className={styles.secondary} href="#stories">
+              Read my writing <Arrow />
+            </a>
           </div>
         </section>
 
-        <section className="home-writing" id="stories" aria-labelledby="latest-writing-title">
-          <div className="home-section-heading">
+        <section
+          className={`home-writing ${styles.writing}`}
+          id="stories"
+          aria-labelledby="latest-writing-title"
+          tabIndex={-1}
+        >
+          <div className="home-section-heading" data-scroll-reveal>
             <div>
-              <Eyebrow>FROM THE NOTEBOOK</Eyebrow>
-              <h2 id="latest-writing-title">Things I’ve figured out.</h2>
+              <h2 id="latest-writing-title">Writing</h2>
             </div>
             <Link className="text-link" href="/blogs">
               All writing <Arrow />
             </Link>
           </div>
-          <div className="home-stories">
-            {blogs.slice(0, 3).map((blog, index) => (
-              <article key={blog.slug} className="home-story">
-                <div className="home-story-date">
-                  <span>{index === 0 ? 'LATEST ENTRY' : topicsFor(blog.slug)[0]}</span>
-                  <time dateTime={blog.publishedAt}>
-                    {dayjs(blog.publishedAt).format('MMM D, YYYY')}
-                  </time>
-                </div>
-                <div className="home-story-content">
-                  <Link href={`/blogs/${blog.slug}`}>
-                    <h3>{blog.title}</h3>
-                  </Link>
-                  <p>{blog.excerpt}</p>
-                  <span className="home-story-time">{blog.readingTime}</span>
-                </div>
-                <SaveButton slug={blog.slug} title={blog.title} />
-              </article>
-            ))}
+          <div className={styles.noteIndex}>
+            {featured && <HomeNote blog={featured} subject="Systems" lead />}
+            <div className={styles.noteCompanions}>
+              {selectedNotes.map(({ blog, subject }) => <HomeNote key={blog.slug} blog={blog} subject={subject} />)}
+            </div>
           </div>
         </section>
 
-        <section id="about" className="notebook-about">
-          <div>
-            <Eyebrow>THE PERSON BEHIND THE CODE</Eyebrow>
-            <h2>
-              Always a student.
-              <br />
-              Usually building.
-            </h2>
-          </div>
-          <div>
-            <p>
-              I’m a software engineer drawn to the details: how a compiler turns an idea into
-              instructions, how packets travel, and what happens before a computer boots.
-            </p>
-            <p>
-              That curiosity has led me through Rust projects, Linux applications, and two summers
-              contributing to VideoLAN. This is where I share the work and the lessons along the
-              way.
-            </p>
-            <div className="about-links">
-              <a
-                href="https://github.com/vikram-kangotra"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-link"
-              >
-                Find me on GitHub <Arrow diagonal />
-              </a>
-              <a href="mailto:vikramkangotra8055@gmail.com" className="text-link">
-                Say hello <Arrow />
-              </a>
+        <section className="home-work" aria-labelledby="selected-work-title">
+          <div className="home-section-heading" data-scroll-reveal>
+            <div>
+              <h2 id="selected-work-title">Selected projects</h2>
             </div>
+            <Link className="text-link" href="/projects">
+              All {projects.length} projects <Arrow />
+            </Link>
           </div>
+          <div className="project-grid" data-scroll-reveal>
+            {selectedProjects.map((project) => (
+              <ProjectCard heading="h3" key={project.slug} project={project} />
+            ))}
+          </div>
+          <p className={styles.courseAside}>
+            If you’d rather build along, try my{' '}
+            <Link href="/learn/os" prefetch={false}>
+              interactive OS course
+            </Link>
+            .
+          </p>
         </section>
       </div>
     </>

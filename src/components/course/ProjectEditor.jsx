@@ -95,6 +95,7 @@ export default function ProjectEditor({ files = {}, activeFile, onSelectFile, on
   const [announcement, setAnnouncement] = useState('');
   const workspace = useRef(null);
   const explorerToggle = useRef(null);
+  const fileToolbar = useRef(null);
   const tabs = useRef({});
   const dialog = useRef(null);
   const pathField = useRef(null);
@@ -104,7 +105,8 @@ export default function ProjectEditor({ files = {}, activeFile, onSelectFile, on
   const displayedFile = existingOpenFiles.includes(activeFile) ? activeFile : existingOpenFiles[0] || '';
   const defaultExplorerOpen = projectMode === 'kernel' || paths.filter((path) => sourceLanguage(path) !== 'text').length > 2;
   const showExplorer = compact ? mobileExplorerOpen : explorerPreference ?? defaultExplorerOpen;
-  const showTabs = paths.length > 1;
+  const canCloseTabs = paths.length > 1;
+  const showTabs = canCloseTabs && (!compact || existingOpenFiles.length > 1);
 
   // A change requested by the parent (for example, a compiler diagnostic) opens
   // that file. Closing a tab does not itself change activeFile, so it stays shut.
@@ -154,7 +156,9 @@ export default function ProjectEditor({ files = {}, activeFile, onSelectFile, on
     setExpanded((previous) => expandParents(path, previous));
     onSelectFile?.(path);
     if (compact) setMobileExplorerOpen(false);
-    if (focusTab) tabs.current[path]?.focus();
+    if (focusTab || (compact && showExplorer)) {
+      requestAnimationFrame(() => (tabs.current[path] || fileToolbar.current)?.focus());
+    }
   }
   function closeTab(path) {
     const index = existingOpenFiles.indexOf(path);
@@ -163,7 +167,7 @@ export default function ProjectEditor({ files = {}, activeFile, onSelectFile, on
     if (path === displayedFile && remaining.length) {
       const next = remaining[Math.min(index, remaining.length - 1)];
       onSelectFile?.(next);
-      tabs.current[next]?.focus();
+      requestAnimationFrame(() => (tabs.current[next] || fileToolbar.current)?.focus());
     } else if (!remaining.length) explorerToggle.current?.focus();
     setAnnouncement(`Closed ${path}. The file remains in your project.`);
   }
@@ -262,7 +266,7 @@ export default function ProjectEditor({ files = {}, activeFile, onSelectFile, on
               <FileIcon path={path} /><span>{baseName(path)}</span>
             </button>)}
           </div>}
-          <div className={styles.fileToolbar}>
+          <div className={styles.fileToolbar} ref={fileToolbar} tabIndex={-1} role="group" aria-label="Current file actions">
             <div className={styles.breadcrumb} aria-label={`Current file: ${displayedFile}`} title={displayedFile}>
               {displayedFile.split('/').map((part, index) => <span key={`${index}-${part}`}>{index > 0 && <FiChevronRight aria-hidden="true" />}<span>{part}</span></span>)}
             </div>
@@ -270,7 +274,7 @@ export default function ProjectEditor({ files = {}, activeFile, onSelectFile, on
             {displayedFile === entryPath && <span className={styles.entryBadge} title="Build entry file">entry</span>}
             <button type="button" className={styles.iconButton} aria-label={`Rename ${displayedFile}`} title="Rename or move this file" disabled={disabled || !onRenameFile} onClick={() => beginOperation('rename')}><FiEdit2 aria-hidden="true" /></button>
             <button type="button" className={styles.iconButton} aria-label={`Delete ${displayedFile}`} title="Delete this file" disabled={disabled || !onDeleteFile} onClick={() => beginOperation('delete')}><FiTrash2 aria-hidden="true" /></button>
-            {showTabs && <button type="button" className={styles.iconButton} aria-label={`Close tab ${displayedFile}`} title="Close this tab (file stays in project)" onClick={() => closeTab(displayedFile)}><FiX aria-hidden="true" /></button>}
+            {canCloseTabs && <button type="button" className={styles.iconButton} aria-label={`Close tab ${displayedFile}`} title="Close this tab (file stays in project)" onClick={() => closeTab(displayedFile)}><FiX aria-hidden="true" /></button>}
           </div>
           <div className={styles.editors}>
             {existingOpenFiles.map((path) => <div key={path} id={panelId(path)} className={styles.editorPanel} role={showTabs ? 'tabpanel' : 'region'} aria-labelledby={showTabs ? tabId(path) : undefined} aria-label={showTabs ? undefined : `File editor: ${path}`} hidden={path !== displayedFile}>

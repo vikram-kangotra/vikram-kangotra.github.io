@@ -12,15 +12,18 @@ class MyDocument extends Document {
         <Head>
           <script
             dangerouslySetInnerHTML={{
-              __html: `(function(){try{var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))}catch(e){document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches)}})()`,
+              __html: `(function(){var root=document.documentElement,site='dark',course='dark';try{if(localStorage.getItem('theme')==='light')site='light';if(localStorage.getItem('vk-os-course-theme')==='light')course='light'}catch(e){}root.classList.toggle('dark',site==='dark');root.setAttribute('data-course-theme',course)})()`,
             }}
           />
+          <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
           <meta
             name="google-site-verification"
             content="mfXmatB1-JrCwUSXz5TVVuR5zK5cn0N9-QzpM87jtgs"
           />
-          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+          <link rel="icon" href="/assets/brand/vk-32.png" type="image/png" sizes="32x32" />
           <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+          <link rel="apple-touch-icon" href="/assets/brand/vk-180.png" sizes="180x180" />
+          <link rel="manifest" href="/manifest.json" />
         </Head>
         <body>
           <Main />

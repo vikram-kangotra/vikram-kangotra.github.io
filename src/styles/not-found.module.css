@@ -1,0 +1,36 @@
+.page {
+  width: min(1450px, calc(100% - 2 * clamp(20px, 5.5vw, 112px)));
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 26px clamp(26px, 6vw, 94px);
+  padding-block: clamp(40px, 8vw, 114px);
+}
+.page h1 {
+  max-width: 14ch;
+  font: 760 clamp(2.65rem, 6vw, 5.25rem)/1.03 var(--display-font);
+  letter-spacing: -.055em;
+}
+.page p {
+  max-width: 36ch;
+  margin-block: 14px 6px;
+  color: var(--muted);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+.page a { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; }
+.page a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.page a svg { width: 18px; }
+.home { color: var(--accent); font-weight: 700; }
+.recovery { padding: 18px 0 14px clamp(16px, 3.5vw, 52px); border-inline-start: 1px solid var(--line); }
+.recovery h2 { font: 720 clamp(1.25rem, 2.3vw, 1.75rem)/1.25 var(--display-font); letter-spacing: -.03em; }
+.recovery form { display: flex; min-width: 0; gap: 6px; margin-block: 12px 4px; }
+.recovery input, .recovery button { min-height: 44px; padding: 7px 9px; }
+.recovery input { flex: 1; min-width: 0; border: 1px solid var(--control-edge); background: var(--surface); }
+.recovery input::placeholder { color: var(--muted); opacity: 1; }
+.recovery button { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.recovery nav { display: flex; flex-wrap: wrap; gap: 4px 19px; color: var(--muted); font-size: .875rem; }
+@media(max-width:710px) {
+  .page { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .recovery { border-inline-start: 0; border-top: 1px solid var(--line); padding-inline-start: 0; }
+}

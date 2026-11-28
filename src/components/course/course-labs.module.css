@@ -1,12 +1,8 @@
 .lab {
   --lab-border: color-mix(in srgb, var(--ink, #26251f) 19%, transparent);
   --lab-muted: color-mix(in srgb, var(--ink, #26251f) 66%, transparent);
-  --lab-tint: color-mix(in srgb, var(--accent, #b55638) 7%, var(--paper, #faf7ef));
-  padding: 18px;
-  margin-block: 1rem;
-  background: var(--lab-tint);
-  border: 1px solid var(--lab-border);
-  border-radius: 4px;
+  padding: 0;
+  margin-block: 0 1rem;
   color: var(--ink, #26251f);
   font-size: 0.94rem;
   line-height: 1.65;
@@ -16,21 +12,18 @@
 }
 
 .lab * { box-sizing: border-box; }
-.lab h3 { margin: 0.65rem 0 0.8rem; font-size: clamp(1.35rem, 5cqi, 1.5rem); line-height: 1.2; letter-spacing: -0.025em; }
+.lab h3 { margin: 0 0 .8rem; font: 500 clamp(1.7rem, 5cqi, 2.25rem)/1.13 var(--reading-serif, Georgia, serif); letter-spacing: -.025em; }
 .lab p { margin: 0.85rem 0; }
 .lab button, .lab input, .lab select { font: inherit; color: inherit; }
 .lab button, .lab select, .lab input:not([type="checkbox"]) { border: 1px solid var(--lab-border); border-radius: 3px; background: var(--paper, #faf7ef); }
-.lab button { padding: 0.48rem 0.8rem; cursor: pointer; line-height: 1.4; text-align: center; transition: background 120ms ease, border-color 120ms ease; }
+.lab button { min-height: 44px; padding: 0.48rem 0.8rem; cursor: pointer; line-height: 1.4; text-align: center; transition: background 120ms ease, border-color 120ms ease; }
 .lab button:hover:not(:disabled) { border-color: var(--accent, #b55638); background: color-mix(in srgb, var(--accent, #b55638) 12%, var(--paper, #faf7ef)); }
 .lab button:disabled { opacity: 0.45; cursor: not-allowed; }
 .lab button:focus-visible, .lab input:focus-visible, .lab select:focus-visible { outline: 2px solid var(--accent, #b55638); outline-offset: 3px; }
-.lab input:not([type="checkbox"]), .lab select { padding: 0.5rem 0.6rem; min-width: 0; width: 100%; }
+.lab input:not([type="checkbox"]), .lab select { min-height: 44px; padding: 0.5rem 0.6rem; min-width: 0; width: 100%; }
 .lab input[type="checkbox"] { width: 1.05rem; height: 1.05rem; accent-color: var(--accent, #b55638); flex-shrink: 0; }
 .lab fieldset { padding: 0.85rem; min-width: 0; border: 1px solid var(--lab-border); border-radius: 3px; margin: 0; }
 .lab legend { padding-inline: 0.4rem; max-width: 100%; font-size: 0.8rem; font-weight: 650; overflow-wrap: anywhere; }
-.labHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
-.eyebrow { display: block; font-size: 0.7rem; font-weight: 650; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent, #a0472e); }
-.badge { font-size: 0.68rem; color: var(--lab-muted); border: 1px solid var(--lab-border); border-radius: 30px; padding: 0.2rem 0.65rem; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0.85rem; margin-block: 1rem; align-items: start; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; font-size: 0.82rem; }
 .field > span { font-weight: 600; overflow-wrap: anywhere; }
@@ -109,7 +102,6 @@
 .zeroBytes { background: repeating-linear-gradient(135deg, transparent, transparent 5px, color-mix(in srgb, #799463 15%, transparent) 5px, color-mix(in srgb, #799463 15%, transparent) 10px); }
 
 @media (max-width: 600px) {
-  .lab { padding: 13px; }
   .bytes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bitmap { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .fatEntries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -117,7 +109,7 @@
   .timeline small { font-size: 0.49rem; }
   .sequence strong { font-size: 0.76rem; }
   .moveControls { flex-direction: column; }
-  .moveControls button { padding: 0.12rem 0.45rem; min-height: 28px; }
+  .moveControls button { padding: 0.12rem 0.45rem; }
 }
 
 /* Panels can be narrow on a wide desktop. Query the lab's content width,
@@ -133,11 +125,10 @@
 }
 
 @container course-lab (max-width: 430px) {
-  .labHeader { align-items: flex-start; gap: 0.65rem; }
   .sequence li { gap: 0.55rem; }
   .sequence strong { font-size: 0.8rem; overflow-wrap: anywhere; }
   .moveControls { flex-direction: column; }
-  .moveControls button { min-width: 36px; min-height: 32px; padding: 0.2rem 0.45rem; }
+  .moveControls button { min-width: 44px; padding: 0.2rem 0.45rem; }
   .permissionGrid { gap: 0.55rem; }
   .actions { gap: 0.5rem; }
 }
@@ -149,7 +140,6 @@
   .timeline { grid-template-columns: repeat(10, minmax(28px, 1fr)); overflow-x: auto; padding-bottom: 0.35rem; }
   .timeline small { font-size: 0.59rem; }
   .result { padding: 0.7rem 0.75rem; }
-  .badge { max-width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

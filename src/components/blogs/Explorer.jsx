@@ -3,307 +3,183 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import dayjs from 'dayjs';
 import { topicsFor } from '@/constants/topics';
+import { rankWriting } from '@/utils/writingSearch';
 import { SaveButton, useReading } from '@/context/ReadingContext';
-import { Arrow } from '@/components/ui';
-const topicOptions = [
-  'All topics',
-  'Rust',
-  'WebAssembly',
-  'VideoLAN',
-  'GSoC',
-  'Open source',
-  'GNOME',
-  'GTK',
-];
+import FeaturedNote from './featured-note';
+import styles from '@/styles/editorial.module.css';
+
 export default function Explorer({ blogs }) {
   const router = useRouter();
   const { saved, ready, storageAvailable } = useReading();
-  const [query, setQuery] = useState('');
-  const [topic, setTopic] = useState('All topics');
-  const [view, setView] = useState('all');
-  const [sort, setSort] = useState('newest');
-  const [layout, setLayout] = useState('list');
-  const input = useRef(null);
-  const syncTarget = useRef(null);
-  useEffect(() => {
-    if (router.isReady) {
-      const incoming = JSON.stringify([
-        router.query.q || '',
-        router.query.topic || 'All topics',
-        router.query.view || 'all',
-        router.query.sort || 'newest',
-        router.query.layout || 'list',
-      ]);
-      if (syncTarget.current && syncTarget.current !== incoming) return;
-      syncTarget.current = null;
-      setQuery(typeof router.query.q === 'string' ? router.query.q : '');
-      setTopic(topicOptions.includes(router.query.topic) ? router.query.topic : 'All topics');
-      setView(router.query.view === 'saved' ? 'saved' : 'all');
-      setSort(['oldest', 'shortest'].includes(router.query.sort) ? router.query.sort : 'newest');
-      setLayout(router.query.layout === 'grid' ? 'grid' : 'list');
+  const query = typeof router.query.q === 'string' ? router.query.q.trim() : '';
+  const topic = typeof router.query.topic === 'string' ? router.query.topic : '';
+  const isSaved = router.query.view === 'saved';
+  const [draft, setDraft] = useState(query);
+  const queryInput = useRef(null);
+  useEffect(() => setDraft(query), [query]);
+
+  const allTopics = blogs.flatMap((blog) => topicsFor(blog.slug));
+  const topics = allTopics.filter((tag, index) => allTopics.indexOf(tag) === index).sort();
+  const filteredTopic = topics.includes(topic) ? topic : '';
+  const featured = blogs.find((blog) => blog.featured);
+  const browsing = !query && !filteredTopic && !isSaved;
+  const matchingFilters = blogs.filter(
+    (blog) =>
+      (!isSaved || saved.includes(blog.slug)) &&
+      (!filteredTopic || topicsFor(blog.slug).includes(filteredTopic))
+  );
+  const results = rankWriting(matchingFilters, query);
+  const entries = browsing ? results.filter((blog) => blog.slug !== featured?.slug) : results;
+  const savedCount = ready ? blogs.filter((blog) => saved.includes(blog.slug)).length : 0;
+  const loadingSaved = isSaved && !ready;
+  const filtered = !!(query || filteredTopic);
+  const empty = entries.length === 0 && !loadingSaved;
+  const years = [];
+  if (browsing) {
+    for (const blog of entries) {
+      const year = dayjs(blog.publishedAt).format('YYYY');
+      let group = years[years.length - 1];
+      if (!group || group.year !== year) {
+        group = { year, posts: [] };
+        years.push(group);
+      }
+      group.posts.push(blog);
     }
-  }, [
-    router.isReady,
-    router.query.q,
-    router.query.topic,
-    router.query.view,
-    router.query.sort,
-    router.query.layout,
-  ]);
-  function update(values) {
-    const params = { ...router.query };
-    const defaults = { q: '', topic: 'All topics', view: 'all', sort: 'newest', layout: 'list' };
-    Object.entries({ q: query, topic, view, sort, layout, ...values }).forEach(([key, value]) => {
-      if (value && value !== defaults[key]) params[key] = value;
-      else delete params[key];
-    });
-    syncTarget.current = JSON.stringify([
-      params.q || '',
-      params.topic || 'All topics',
-      params.view || 'all',
-      params.sort || 'newest',
-      params.layout || 'list',
-    ]);
-    router.replace({ pathname: router.pathname, query: params }, undefined, {
+  }
+
+  function setFilters(next) {
+    const options = { q: query, topic: filteredTopic, view: isSaved ? 'saved' : '', ...next };
+    const queryParams = Object.fromEntries(Object.entries(options).filter(([, value]) => value));
+    return router.replace({ pathname: '/blogs', query: queryParams }, undefined, {
       shallow: true,
       scroll: false,
     });
   }
-  const filtered = blogs
-    .filter(
-      (blog) =>
-        (view !== 'saved' || saved.includes(blog.slug)) &&
-        (topic === 'All topics' || topicsFor(blog.slug).includes(topic)) &&
-        `${blog.title} ${blog.excerpt} ${topicsFor(blog.slug).join(' ')}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase())
-    )
-    .sort((a, b) =>
-      sort === 'oldest'
-        ? a.publishedAt.localeCompare(b.publishedAt)
-        : sort === 'shortest'
-          ? parseFloat(a.readingTime) - parseFloat(b.readingTime)
-          : b.publishedAt.localeCompare(a.publishedAt)
-    );
-  function reset() {
-    setQuery('');
-    setTopic('All topics');
-    setView('all');
-    update({ q: '', topic: '', view: '' });
-    input.current?.focus();
+
+  async function clearFilters() {
+    setDraft('');
+    queryInput.current?.focus({ preventScroll: true });
+    const navigated = await setFilters({ q: '', topic: '' });
+    if (navigated && document.activeElement === queryInput.current) {
+      queryInput.current?.scrollIntoView({ block: 'nearest' });
+    }
   }
-  return (
-    <section className="explorer" id="stories" aria-label="Explore articles">
-      <h2 className="sr-only">Browse articles</h2>
-      <div className="explorer-tabs">
-        <div className="collection-tabs" aria-label="Article collection">
-          <button
-            aria-pressed={view === 'all'}
-            onClick={() => {
-              setView('all');
-              update({ view: 'all' });
-            }}
-          >
-            All writing <span>{blogs.length}</span>
-          </button>
-          <button
-            aria-pressed={view === 'saved'}
-            onClick={() => {
-              setView('saved');
-              update({ view: 'saved' });
-            }}
-          >
-            Reading list{' '}
-            <span>
-              {ready ? saved.filter((slug) => blogs.some((b) => b.slug === slug)).length : 0}
-            </span>
-          </button>
-        </div>
-        <div className="layout-controls" aria-label="Article layout">
-          <button
-            aria-pressed={layout === 'list'}
-            aria-label="List layout"
-            onClick={() => {
-              setLayout('list');
-              update({ layout: 'list' });
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
+
+  function renderEntry(blog, Heading, inYear = false) {
+    const subject = topicsFor(blog.slug)[0];
+    return (
+      <article key={blog.slug} className={styles.archiveEntry}>
+        <p className={styles.archiveMeta}>
+          <time dateTime={blog.publishedAt}>
+            {dayjs(blog.publishedAt).format(inYear ? 'MMM D' : 'MMM D, YYYY')}
+          </time>
+          <span>{blog.readingTime}</span>
+        </p>
+        <div className={styles.archiveCopy}>
+          <Heading>
+            <Link href={`/blogs/${blog.slug}`}>{blog.title}</Link>
+          </Heading>
+          <p>{blog.dek || blog.excerpt}</p>
+          {subject && !filteredTopic && (
+            <Link
+              className={styles.archiveSubject}
+              href={{ pathname: '/blogs', query: { topic: subject, ...(isSaved ? { view: 'saved' } : {}) } }}
+              shallow
+              scroll={false}
             >
-              <path d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          <button
-            aria-pressed={layout === 'grid'}
-            aria-label="Grid layout"
-            onClick={() => {
-              setLayout('grid');
-              update({ layout: 'grid' });
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div className="explorer-tools">
-        <div className="explorer-search">
-          <svg
-            width="19"
-            height="19"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            aria-hidden="true"
-          >
-            <circle cx="10" cy="10" r="6" />
-            <path d="m15 15 5 5" />
-          </svg>
-          <label htmlFor="article-search" className="sr-only">
-            Search articles
-          </label>
-          <input
-            ref={input}
-            id="article-search"
-            type="search"
-            value={query}
-            placeholder="Find a story, a topic, a rabbit hole…"
-            onChange={(e) => {
-              setQuery(e.target.value);
-              update({ q: e.target.value });
-            }}
-          />
-          {query && (
-            <button
-              onClick={() => {
-                setQuery('');
-                update({ q: '' });
-                input.current?.focus();
-              }}
-              aria-label="Clear search"
-            >
-              ×
-            </button>
+              {subject}
+            </Link>
           )}
         </div>
-        <label className="sort-control">
-          <span className="sr-only">Sort articles</span>
+        <SaveButton slug={blog.slug} title={blog.title} />
+      </article>
+    );
+  }
+
+  return (
+    <section className={styles.archive} id="stories" aria-label="Writing archive">
+      {browsing && <FeaturedNote blog={featured} />}
+      <header className={styles.archiveHeader}>
+        <h2>{isSaved ? 'Reading list' : browsing ? 'Archive' : 'Search results'}</h2>
+        <Link
+          className={styles.archiveSwitch}
+          href={isSaved ? '/blogs' : { pathname: '/blogs', query: { view: 'saved' } }}
+          shallow
+          scroll={false}
+        >
+          {isSaved ? 'All writing' : `Reading list${savedCount ? ` (${savedCount})` : ''}`}
+        </Link>
+      </header>
+      <form
+        className={styles.archiveTools}
+        action="/blogs"
+        role="search"
+        aria-label="Search writing"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setFilters({ q: draft.trim() });
+        }}
+      >
+        <label>
+          <span className="sr-only">Search writing</span>
+          <input
+            ref={queryInput}
+            type="search"
+            name="q"
+            placeholder="Search writing…"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </label>
+        <button type="submit">Search</button>
+        <label>
+          <span className="sr-only">Filter by topic</span>
           <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              update({ sort: e.target.value });
-            }}
+            name="topic"
+            value={filteredTopic}
+            onChange={(event) => setFilters({ topic: event.target.value, q: draft.trim() })}
           >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="shortest">Shortest read</option>
+            <option value="">All topics</option>
+            {topics.map((tag) => (
+              <option key={tag}>{tag}</option>
+            ))}
           </select>
         </label>
-      </div>
-      <div className="topic-filters" aria-label="Filter by topic">
-        {topicOptions.map((value) => (
-          <button
-            key={value}
-            aria-pressed={topic === value}
-            onClick={() => {
-              setTopic(value);
-              update({ topic: value });
-            }}
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-      <div className="results-caption">
-        <span role="status">
-          {view === 'saved' && !ready
+      </form>
+      {!browsing && !empty && (
+        <div className={styles.archiveStatus}>
+          <p role="status">{loadingSaved
             ? 'Loading your reading list…'
-            : `${filtered.length} ${filtered.length === 1 ? 'story' : 'stories'}${topic !== 'All topics' ? ` about ${topic}` : ''}`}
-        </span>
-        <span>
-          {view === 'saved'
-            ? storageAvailable
-              ? 'Saved on this browser'
-              : 'Changes kept for this visit'
-            : 'Notes from projects, experiments, and everyday work.'}
-        </span>
-      </div>
-      <div className={`story-collection ${layout === 'grid' ? 'story-grid' : ''}`}>
-        {filtered.map((blog, index) => (
-          <article key={blog.slug} className="story-card">
-            <div className="story-number" aria-hidden="true">
-              {String(index + 1).padStart(2, '0')}
-            </div>
-            <div className="story-main">
-              <div className="story-meta">
-                <time dateTime={blog.publishedAt}>
-                  {dayjs(blog.publishedAt).format('MMM D, YYYY')}
-                </time>
-                <span>·</span>
-                <span>{blog.readingTime}</span>
-              </div>
-              <Link href={`/blogs/${blog.slug}`} className="story-title">
-                <h3>{blog.title}</h3>
-                <Arrow diagonal />
-              </Link>
-              <p>{blog.excerpt}</p>
-              <div className="story-tags">
-                {topicsFor(blog.slug).map((tag) => (
-                  <button
-                    key={tag}
-                    onClick={() => {
-                      setTopic(tag);
-                      update({ topic: tag });
-                    }}
-                    aria-label={`Filter by ${tag}`}
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <SaveButton slug={blog.slug} title={blog.title} />
-          </article>
-        ))}
-      </div>
-      {filtered.length === 0 && (ready || view !== 'saved') && (
-        <div className="empty-state">
-          <span className="empty-symbol" aria-hidden="true">
-            {view === 'saved' ? '[ ]' : '?'}
-          </span>
-          <h3>
-            {view === 'saved' && !query && topic === 'All topics'
-              ? 'Your next read belongs here.'
-              : 'No stories found.'}
-          </h3>
-          <p>
-            {view === 'saved' && !query && topic === 'All topics'
-              ? storageAvailable
-                ? 'Bookmark a story to keep it here for later. Your list stays in this browser.'
-                : 'Bookmark a story to keep it here during this visit. Browser storage is unavailable.'
-              : 'Try a different topic or search term.'}
-          </p>
-          <button className="button button-primary" onClick={reset}>
-            {view === 'saved' ? 'Explore all stories' : 'Reset filters'}
-          </button>
+            : `${entries.length} ${entries.length === 1 ? 'story' : 'stories'}${filteredTopic ? ` about ${filteredTopic}` : ''}`}</p>
+          {filtered && <button type="button" onClick={clearFilters}>Clear filters</button>}
+        </div>
+      )}
+      {entries.length > 0 && <div className={styles.archiveList}>
+        {browsing
+          ? years.map(({ year, posts }) => (
+              <section key={year} className={styles.archiveYear} aria-labelledby={`archive-${year}`}>
+                <h3 id={`archive-${year}`}>{year}</h3>
+                <div>{posts.map((blog) => renderEntry(blog, 'h4', true))}</div>
+              </section>
+            ))
+          : entries.map((blog) => renderEntry(blog, 'h3'))}
+      </div>}
+      {empty && (
+        <div className={styles.archiveEmpty}>
+          <div role="status">
+            <h3>{filtered ? 'No matching stories' : isSaved ? 'No saved stories yet' : 'No stories yet'}</h3>
+            <p>{filtered
+              ? <>Try a shorter search{isSaved ? ' within your saved stories' : ' or pick another topic'}.{query && <> Nothing matched “<bdi>{query}</bdi>”.</>}</>
+              : isSaved
+                ? storageAvailable
+                  ? 'Use the bookmark next to any story to save it in this browser.'
+                  : 'Use the bookmark next to any story to keep it for this visit.'
+                : 'Check back for new writing.'}</p>
+          </div>
+          {(filtered || isSaved) && <div className={styles.emptyActions}>
+            {filtered && <button type="button" onClick={clearFilters}>Clear filters</button>}
+            {(isSaved || !filtered) && <Link href="/blogs" shallow scroll={false}>Browse writing</Link>}
+          </div>}
         </div>
       )}
     </section>

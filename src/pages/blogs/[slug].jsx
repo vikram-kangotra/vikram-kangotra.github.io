@@ -2,16 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import dayjs from 'dayjs';
+import { FiChevronDown, FiCopy } from 'react-icons/fi';
 import rehypeCodeTitles from 'rehype-code-titles';
 import rehypePrism from 'rehype-prism-plus';
 import rehypeSlug from 'rehype-slug';
-import { getBlogFromSlug, getSlug } from '@/utils/mdx';
+import { getAllBlogs, getBlogFromSlug, getSlug } from '@/utils/mdx';
 import { serialize } from 'next-mdx-remote/serialize';
 import { MDXRemote } from 'next-mdx-remote';
 import CustomLink from '@/components/customlink';
-import { SEO, Eyebrow, Arrow } from '@/components/ui';
+import { SEO, Arrow } from '@/components/ui';
+import ContinueOn from '@/components/navigation/ContinueOn';
+import projects from '@/constants/projects';
 import { SaveButton } from '@/context/ReadingContext';
-import { topicsFor } from '@/constants/topics';
+import { relatedArticles, topicsFor } from '@/constants/topics';
+import BootJourney from '@/components/blogs/boot-journey';
+import ServerPhoto from '@/components/blogs/server-photo';
+import styles from '@/styles/editorial.module.css';
 import { articleImages } from '@/constants/siteImages';
 function ArticleImage({ alt, ...props }) {
   const imageProps = { ...props };
@@ -46,6 +52,9 @@ function CodeBlock(props) {
   const code = useRef(null);
   const timer = useRef(null);
   const [label, setLabel] = useState('Copy');
+  const language = /(?:^|\s)language-([\w-]+)/.exec(props.className || props.children?.props?.className || '')?.[1];
+  const languageNames = { rust: 'Rust', bash: 'Shell', sh: 'Shell', c: 'C', cpp: 'C++', javascript: 'JavaScript', js: 'JavaScript', makefile: 'Makefile', json: 'JSON' };
+  const codeLabel = languageNames[language] || language || 'Code';
   useEffect(() => () => clearTimeout(timer.current), []);
   async function copy() {
     try {
@@ -60,20 +69,40 @@ function CodeBlock(props) {
   }
   return (
     <div className="reader-code">
-      <button className="copy-code" onClick={copy} title="Copy code block">
-        <span role="status">{label}</span>
-      </button>
-      <pre ref={code} tabIndex={0} {...props} />
+      <div className="reader-code-bar">
+        <span>{codeLabel}</span>
+        <button type="button" className="copy-code" onClick={copy} title="Copy code block">
+          <FiCopy aria-hidden="true" /><span role="status">{label}</span>
+        </button>
+      </div>
+      <pre ref={code} tabIndex={0} aria-label={`${codeLabel} example`} {...props} />
     </div>
   );
 }
 export default function Blog(props) {
   return <Reader key={props.post.frontmatter.slug} {...props} />;
 }
-function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initialToc = [] }) {
+function Reader({ post: { source, frontmatter }, previous, next, allBlogs, relatedProject, initialToc = [] }) {
   const article = useRef(null);
   const toc = initialToc;
+  const related = relatedArticles(allBlogs, frontmatter.slug);
+  const adjacent = [previous, next].map(slug => allBlogs.find(blog => blog.slug === slug));
+  const recommendations = [];
+  for (const blog of [...related, ...adjacent, ...allBlogs]) {
+    if (!blog || blog.slug === frontmatter.slug || recommendations.some(item => item.slug === blog.slug)) continue;
+    recommendations.push(blog);
+    if (recommendations.length === 2) break;
+  }
+  const continuationItems = [
+    ...(relatedProject ? [relatedProject] : []),
+    ...recommendations.map(blog => ({
+      href: `/blogs/${blog.slug}`,
+      title: blog.title,
+      description: blog.dek || blog.excerpt,
+    })),
+  ].slice(0, 2);
   const [active, setActive] = useState('');
+  const [expandedSections, setExpandedSections] = useState({});
   const [progress, setProgress] = useState(0);
   const [focus, setFocus] = useState(false);
   const [size, setSize] = useState('normal');
@@ -96,10 +125,11 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
       const rect = article.current.getBoundingClientRect();
       const available = Math.max(1, rect.height - window.innerHeight + 150);
       setProgress(Math.round(Math.max(0, Math.min(100, ((150 - rect.top) / available) * 100))));
-      let current = headings[0]?.id || '';
-      headings.forEach((h) => {
-        if (h.getBoundingClientRect().top <= 190) current = h.id;
-      });
+      let current = '';
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top > 190) break;
+        current = heading.id;
+      }
       setActive(current);
     };
     const schedule = () => {
@@ -108,12 +138,12 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
     update();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
-    const observer = new ResizeObserver(schedule);
-    observer.observe(article.current);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
+    observer?.observe(article.current);
     return () => {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
-      observer.disconnect();
+      observer?.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
     };
   }, []);
@@ -135,11 +165,14 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
     clearTimeout(shareTimer.current);
     shareTimer.current = setTimeout(() => setShareLabel('Copy link'), 3000);
   }
-  const links = (
-    <ol>
-      {toc.map((item) => (
-        <li key={item.id} className={item.level === 3 ? 'toc-sub' : ''}>
-          <a
+  const sections = [];
+  for (const item of toc) {
+    const parent = sections[sections.length - 1];
+    if (item.level === 3 && parent?.level === 2) parent.children.push(item);
+    else sections.push({ ...item, children: [] });
+  }
+  function contentsLink(item) {
+    return <a
             href={`#${item.id}`}
             aria-current={active === item.id ? 'location' : undefined}
             onClick={(event) => {
@@ -160,11 +193,33 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
             }}
           >
             {item.text}
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
+          </a>;
+  }
+  function contents(surface) {
+    return <ol className="article-contents">
+      {sections.map(item => {
+        const activeBranch = item.id === active || item.children.some(child => child.id === active);
+        const key = `${surface}-${item.id}`;
+        const open = expandedSections[key] ?? (surface === 'desktop' && activeBranch);
+        const groupId = `article-contents-${key}`;
+        return <li key={item.id} data-active-branch={activeBranch ? '' : undefined}>
+          <div className="toc-entry">
+            {contentsLink(item)}
+            {item.children.length > 0 && <button
+              type="button"
+              aria-label={`${open ? 'Hide' : 'Show'} subsections of ${item.text}`}
+              aria-controls={groupId}
+              aria-expanded={open}
+              onClick={() => setExpandedSections(previous => ({ ...previous, [key]: !open }))}
+            ><FiChevronDown aria-hidden="true" /></button>}
+          </div>
+          {item.children.length > 0 && <ol id={groupId} className="toc-sub" hidden={!open}>
+            {item.children.map(child => <li key={child.id}>{contentsLink(child)}</li>)}
+          </ol>}
+        </li>;
+      })}
+    </ol>;
+  }
   return (
     <div className={`shell article-page reader-page ${focus ? 'focus-reading' : ''}`}>
       <div
@@ -174,23 +229,17 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
       />
       <SEO
         title={`${frontmatter.title}: Vikram Kangotra`}
-        description={frontmatter.excerpt}
+        description={frontmatter.dek || frontmatter.excerpt}
         path={`/blogs/${frontmatter.slug}`}
         type="article"
         publishedAt={frontmatter.publishedAt}
       />
       <Link className="back-link" href="/blogs">
-        ← Back to the notebook
+        ← All writing
       </Link>
       <header className="article-header">
-        <div className="article-topic-links">
-          {topicsFor(frontmatter.slug).map((topic) => (
-            <Link href={{ pathname: '/blogs', query: { topic } }} key={topic}>
-              {topic}
-            </Link>
-          ))}
-        </div>
         <h1>{frontmatter.title}</h1>
+        {frontmatter.dek && <p className={styles.dek}>{frontmatter.dek}</p>}
         <div className="article-meta">
           <span>By Vikram Kangotra</span>
           <span aria-hidden="true">·</span>
@@ -202,27 +251,41 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
         </div>
       </header>
       <div className="reader-toolbar" aria-label="Reading controls">
-        <div className="font-controls" role="group" aria-label="Reading text size">
-          {[
-            ['normal', 'A', 'Standard text'],
-            ['large', 'A', 'Large text'],
-            ['larger', 'A', 'Extra large text'],
-          ].map(([value, label, title], index) => (
-            <button
-              key={value}
-              className={`font-size-${index}`}
-              aria-label={`${label}: ${title}`}
-              aria-pressed={size === value}
-              onClick={() => changeSize(value)}
-            >
-              {label}
+        {toc.length > 0 && (
+          <details className="mobile-toc">
+            <summary>Contents</summary>
+            {contents('mobile')}
+          </details>
+        )}
+        <details className="reading-options">
+          <summary aria-label="Text settings">
+            <span className="reading-options-full">Text settings</span>
+            <span className="reading-options-short">Text</span>
+          </summary>
+          <div className="reading-options-panel">
+            <div className="font-controls" role="group" aria-label="Reading text size">
+              {[
+                ['normal', 'A', 'Standard text'],
+                ['large', 'A', 'Large text'],
+                ['larger', 'A', 'Extra large text'],
+              ].map(([value, label, title], index) => (
+                <button
+                  key={value}
+                  className={`font-size-${index}`}
+                  aria-label={`${label}: ${title}`}
+                  aria-pressed={size === value}
+                  onClick={() => changeSize(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button className="focus-toggle" aria-pressed={focus} onClick={() => setFocus(!focus)}>
+              <span aria-hidden="true">{focus ? '↔' : '⌖'}</span>
+              {focus ? 'Exit focus' : 'Focus mode'}
             </button>
-          ))}
-        </div>
-        <button className="focus-toggle" aria-pressed={focus} onClick={() => setFocus(!focus)}>
-          <span aria-hidden="true">{focus ? '↔' : '⌖'}</span>
-          {focus ? 'Exit focus' : 'Focus mode'}
-        </button>
+          </div>
+        </details>
         <div className="reader-actions">
           <SaveButton slug={frontmatter.slug} title={frontmatter.title} withLabel />
           <button className="share-button" title="Copy article link" onClick={share}>
@@ -231,72 +294,50 @@ function Reader({ post: { source, frontmatter }, previous, next, allBlogs, initi
           </button>
         </div>
       </div>
-      {toc.length > 0 && (
-        <details className="mobile-toc">
-          <summary>
-            In this article <span>{progress}% read</span>
-          </summary>
-          {links}
-        </details>
-      )}
       <div className="article-layout">
         <article ref={article} className={`article-body prose reading-size-${size}`}>
           <MDXRemote
             {...source}
-            components={{ Image: ArticleImage, a: CustomLink, pre: CodeBlock }}
+            components={{
+              Image: ArticleImage,
+              a: CustomLink,
+              pre: CodeBlock,
+              BootJourney,
+              ServerPhoto,
+            }}
           />
         </article>
-        <aside className="article-aside">
+        {toc.length > 0 && <aside className="article-aside">
           <div className="toc-heading">
-            <Eyebrow>{toc.length ? 'IN THIS ARTICLE' : 'A SHORT READ'}</Eyebrow>
-            <span>{progress}%</span>
+            <strong>On this page</strong>
+            <span aria-label={`Reading progress ${progress} percent`}>{progress}%</span>
           </div>
-          {toc.length > 0 ? (
-            <nav className="desktop-toc" aria-label="Table of contents">
-              {links}
-            </nav>
-          ) : (
-            <p>A small detour from the notebook. Settle in.</p>
-          )}
-          <div className="aside-stories">
-            <Eyebrow>ANOTHER RABBIT HOLE</Eyebrow>
-            {allBlogs
-              .filter((b) => b.slug !== frontmatter.slug)
-              .slice(0, 2)
-              .map((blog) => (
-                <Link href={`/blogs/${blog.slug}`} key={blog.slug}>
-                  {blog.title}
-                  <Arrow />
-                </Link>
-              ))}
-          </div>
-        </aside>
+          <nav className="desktop-toc" aria-label="Table of contents">
+            {contents('desktop')}
+          </nav>
+        </aside>}
       </div>
-      <section className="reader-end">
-        <Eyebrow>THANKS FOR READING</Eyebrow>
-        <h2>Have a thought on this?</h2>
-        <p>I’d love to hear what you’re building or what you’d do differently.</p>
-        <a
-          className="text-link"
-          href={`mailto:vikramkangotra8055@gmail.com?subject=${encodeURIComponent(frontmatter.title)}`}
-        >
-          Start a conversation <Arrow diagonal />
-        </a>
-      </section>
-      <nav className="article-pagination" aria-label="More stories">
-        {[
-          { slug: previous, label: 'OLDER STORY' },
-          { slug: next, label: 'NEWER STORY' },
-        ]
-          .filter((item) => item.slug)
-          .map((item) => (
-            <Link key={item.slug} href={`/blogs/${item.slug}`}>
-              <Eyebrow>{item.label}</Eyebrow>
-              <h2>{allBlogs.find((b) => b.slug === item.slug)?.title}</h2>
-              <Arrow />
-            </Link>
-          ))}
-      </nav>
+      <div className="reader-end">
+        <div className={styles.essayEndActions}>
+          <nav className="article-topic-links" aria-label="Article topics">
+            {topicsFor(frontmatter.slug).map((topic) => (
+              <Link href={{ pathname: '/blogs', query: { topic } }} key={topic}>{topic}</Link>
+            ))}
+          </nav>
+          <a
+            className={styles.replyLink}
+            href={`mailto:vikramkangotra8055@gmail.com?subject=${encodeURIComponent(frontmatter.title)}`}
+          >
+            Reply by email <Arrow diagonal />
+          </a>
+        </div>
+        <ContinueOn
+          title={relatedProject ? 'Explore next' : 'Keep reading'}
+          indexHref="/blogs"
+          indexLabel="Writing archive"
+          items={continuationItems}
+        />
+      </div>
     </div>
   );
 }
@@ -341,60 +382,18 @@ export async function getStaticProps({ params }) {
     },
   });
 
-  // Get all blogs data first
-  let allBlogs = [];
-  try {
-    const paths = await getSlug();
-    allBlogs = await Promise.all(
-      paths.map(async (blogSlug) => {
-        const { frontmatter: blogFrontmatter } = await getBlogFromSlug(blogSlug);
-        return {
-          slug: blogSlug,
-          title: blogFrontmatter.title,
-          publishedAt: blogFrontmatter.publishedAt,
-          excerpt: blogFrontmatter.excerpt,
-          readingTime: blogFrontmatter.readingTime,
-        };
-      })
-    );
+  const allBlogs = await getAllBlogs();
+  const currentIndex = allBlogs.findIndex((blog) => blog.slug === slug);
+  const project = projects.find(item => item.relatedPost === slug);
 
-    // Sort blogs by date (newest first)
-    allBlogs.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
-
-    // Find the current blog's index in the sorted array
-    const currentIndex = allBlogs.findIndex((blog) => blog.slug === slug);
-
-    // Since we're sorting newest first, the logic needs to be reversed:
-    // Next is the newer post (index - 1)
-    const next = currentIndex > 0 ? allBlogs[currentIndex - 1].slug : null;
-    // Previous is the older post (index + 1)
-    const previous = currentIndex < allBlogs.length - 1 ? allBlogs[currentIndex + 1].slug : null;
-
-    return {
-      props: {
-        post: {
-          source: mdxSource,
-          frontmatter,
-        },
-        previous,
-        next,
-        allBlogs,
-        initialToc,
-      },
-    };
-  } catch (error) {
-    console.error('Error fetching blog data:', error);
-    return {
-      props: {
-        post: {
-          source: mdxSource,
-          frontmatter,
-        },
-        previous: null,
-        next: null,
-        allBlogs: [],
-        initialToc,
-      },
-    };
-  }
+  return {
+    props: {
+      post: { source: mdxSource, frontmatter },
+      previous: allBlogs[currentIndex + 1]?.slug || null,
+      next: allBlogs[currentIndex - 1]?.slug || null,
+      relatedProject: project ? { href: `/projects/${project.slug}`, title: project.name, description: project.description } : null,
+      allBlogs,
+      initialToc,
+    },
+  };
 }

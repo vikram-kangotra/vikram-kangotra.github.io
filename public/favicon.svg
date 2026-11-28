@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#151518"/><text x="9" y="43" font-family="Arial,sans-serif" font-size="36" font-weight="bold" fill="#fff">vk<tspan fill="#6594ff">.</tspan></text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#161819" stroke="#444747" stroke-width="2"/>
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 20l10 25 10-25M39 20v25m0-12 14 12" stroke="#f3f1e8"/>
+    <path d="m39 33 13-13" stroke="#ff7844"/>
+  </g>
+</svg>

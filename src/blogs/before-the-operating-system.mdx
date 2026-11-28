@@ -1,0 +1,55 @@
+---
+title: "Before the operating system"
+publishedAt: "2026-11-28"
+excerpt: "Follow a server from power-on to its first local boot, and see how each layer passes control to the next."
+dek: "What happens between pressing power and getting a working OS?"
+featured: true
+---
+
+A server can ask the network for help before it has an operating system. That sounds backwards until you separate the two jobs: starting the machine and deciding what it should run.
+
+I work on getting data-center machines from that first moment to a working OS. What I like about this part of computing is that there’s no single thing called *booting* that either works or doesn’t. There’s a sequence of handoffs. Once you know who has control, the next question gets much easier to ask.
+
+<ServerPhoto />
+
+## Follow one machine
+
+Select a stage below, or step through the sequence in order. This is a simplified illustration of a common network-install path, not a packet capture or a description of any particular deployment.
+
+<BootJourney />
+
+## Start with the code that’s already there
+
+The machine doesn’t start with an empty mind. Its firmware is already there. It initializes enough hardware to start looking for something to run. A local disk can provide that program. In this example, the firmware chooses the network instead.
+
+That first choice matters. If the machine skips network boot altogether, nothing downstream can fix it. There’s no useful reason to start investigating the installer yet.
+
+## An address is not an installer
+
+The machine needs network settings before it can talk to the service that provides boot files. DHCP can give it an address and other network configuration. In a PXE setup, the machine also needs to learn which boot program to fetch and where to find it. Those are different answers, even when the services that provide them are closely connected.
+
+Think of this as two questions:
+
+- **Can the machine talk to the network?**
+- **Does it know what to run next?**
+
+A machine that gets an address but never starts downloading a boot file has already answered the first one. That’s real progress. Treating it as a generic “boot failure” throws away the most useful clue.
+
+## The first download isn’t the OS
+
+Firmware fetches and starts a boot program suited to the machine. That program, or another stage it loads, gets the pieces needed to enter the installation environment. Depending on the setup, those pieces might include a kernel, an initial filesystem, and instructions for the installer.
+
+There’s a difference between reaching the installer and installing the right thing. The former tells you the chain made it that far. The latter still depends on which image and configuration the machine was given. A familiar screen is not the same as a verified outcome.
+
+## Reboot is the last handoff
+
+For the local-disk install pictured here, the installer writes the system to disk, and the firmware hands control to the installed system on the next boot. If the machine keeps returning to the installer instead, this last handoff hasn’t happened the way you intended, even if the earlier stages all succeeded.
+
+The question I keep coming back to is **what’s the last thing I know worked?** It’s useful well beyond this example. It turns a black box into a short list of boundaries and lets you investigate one of them at a time.
+
+If you want to go one layer deeper, the [bootloader chapter](/learn/os/bootloading) takes a different route into the same idea: handing control from firmware to code you write.
+
+## Further reading
+
+- [RFC 2131: Dynamic Host Configuration Protocol](https://www.rfc-editor.org/rfc/rfc2131.html)
+- [Microsoft Learn: PXE boot in Configuration Manager](https://learn.microsoft.com/en-us/troubleshoot/mem/configmgr/os-deployment/understand-pxe-boot), an implementation-specific example with a packet-level walkthrough

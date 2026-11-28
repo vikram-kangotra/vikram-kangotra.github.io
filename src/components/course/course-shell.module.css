@@ -1,5 +1,5 @@
-.shell{--paper:#191b20;--surface:#22242b;--ink:#edf0f5;--muted:#a5a9b7;--line:#343740;--accent:#a6df78;--accent-ink:#15220d;--soft:#253129;--code-bg:#15171c;--code-ink:#e7edf4;--canvas:#111317;--course-green:#a6df78;--course-green-soft:#253129;--amber:#edc47d;--radius:3px;--reading-serif:Charter,'Bitstream Charter','Iowan Old Style',Palatino,'Palatino Linotype',Georgia,serif;min-height:100svh;background:var(--canvas);color:var(--ink);color-scheme:dark;font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;isolation:isolate}
-.shell[data-course-theme='light']{--paper:#fff;--surface:#f4f5f7;--ink:#242931;--muted:#606875;--line:#dfe3e8;--accent:#387729;--accent-ink:#fff;--soft:#edf5e8;--code-bg:#f8fafc;--code-ink:#263143;--canvas:#eef0f3;--course-green:#387729;--course-green-soft:#edf5e8;--amber:#8b5c14;color-scheme:light}
+.shell{--paper:#191b20;--surface:#22242b;--ink:#edf0f5;--muted:#a5a9b7;--line:#343740;--control-edge:#6c7483;--accent:#a6df78;--accent-ink:#15220d;--soft:#253129;--code-bg:#15171c;--code-ink:#e7edf4;--canvas:#111317;--course-green:#a6df78;--course-green-soft:#253129;--amber:#edc47d;--radius:3px;--reading-serif:var(--reading-font);min-height:100svh;background:var(--canvas);color:var(--ink);color-scheme:dark;font-family:var(--interface-font);font-size:14px;line-height:1.5;isolation:isolate}
+:global(html[data-course-theme='light']) .shell{--paper:#fff;--surface:#f4f5f7;--ink:#242931;--muted:#606875;--line:#dfe3e8;--control-edge:#7b8491;--accent:#387729;--accent-ink:#fff;--soft:#edf5e8;--code-bg:#f8fafc;--code-ink:#263143;--canvas:#eef0f3;--course-green:#387729;--course-green-soft:#edf5e8;--amber:#8b5c14;color-scheme:light}
 .shell *{box-sizing:border-box}
 .shell button,.shell input,.shell select,.shell textarea{font-family:inherit}
 .shell button{cursor:pointer}.shell button:disabled{cursor:not-allowed}
@@ -23,7 +23,41 @@
 .main{min-width:0;outline:none}.immersive .main{display:flex;flex-direction:column;min-height:0;flex:1}
 .skip{position:fixed;left:16px;top:-100px;z-index:1000;background:var(--accent);color:var(--accent-ink)!important;padding:12px 18px;border-radius:2px;text-decoration:none}.skip:focus{top:8px}
 @media(max-width:1100px){.context{display:none}.header{gap:20px}.navigation{gap:22px}}
-@media(max-width:700px){.header{height:56px;min-height:56px;padding:0 16px;gap:16px}.brandLight,.homeLink{display:none}.brandMark{font-size:25px}.navigation{gap:19px}.navigation a{font-size:12px}.actions{gap:0}.actions>button{width:30px;height:36px}}
+@media(max-width:700px){.header{height:56px;min-height:56px;padding:0 16px;gap:16px}.brandLight{display:none}.brandMark{font-size:25px}.navigation{gap:19px}.navigation a{font-size:12px}.actions{gap:0}.actions>button{width:30px;height:36px}}
 @media(max-width:370px){.header{padding-inline:10px;gap:12px}.navigation{gap:13px}.navigation a{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.shell *{scroll-behavior:auto!important;transition:none!important}}
 @media print{.shell{--paper:#fff;--ink:#111;--muted:#333;--line:#ccc;--surface:#fff;--canvas:#fff;--code-bg:#f3f3f3;--code-ink:#111;background:#fff;color:#111}.immersive{height:auto;overflow:visible;display:block}.header{display:none}.immersive .main{display:block}}
+
+
+.homeShort{display:none}
+@media(max-width:700px){
+  .homeLink{min-width:36px;min-height:44px;justify-content:center;padding-inline:4px;border-left:0}
+  .homeFull{display:none}
+  .homeShort{display:block;font:700 12px/1 ui-monospace,monospace;letter-spacing:.03em}
+  .homeLink svg{display:none}
+  .actions>button{min-height:44px}
+}
+@media(max-width:370px){
+  .header{gap:9px}
+  .navigation{gap:9px}
+}
+
+/* Keep the green workspace accent. Use the portfolio's warm accent only for the way home. */
+.homeLink { font-size:.8125rem; color: #ff9e78 !important; }
+:global(html[data-course-theme='light']) .shell .homeLink { color: #a9340f !important; }
+.brandMark { font-family:var(--display-font); font-weight:800; }
+.navigation a { font-size:.875rem; }
+@media(max-width:700px) {
+  .navigation a { font-size:.8125rem; }
+}
+@media(max-width:370px) {
+  .navigation a { font-size:.75rem; }
+}
+
+.moon { display: none; }
+:global(html[data-course-theme="light"]) .sun { display: none; }
+:global(html[data-course-theme="light"]) .moon { display: block; }
+
+@media (min-width: 760px) and (max-height: 700px) {
+  .immersive .header { height: 52px; min-height: 52px; }
+}

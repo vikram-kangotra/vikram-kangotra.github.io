@@ -9,9 +9,12 @@ const projects = [
     description:
       'From source code to LLVM IR. A compiler built in Rust to explore how programming languages work underneath.',
     detail:
-      'Proto-rs translates its own source language into LLVM Intermediate Representation, which can then be processed by the LLVM toolchain. An exploration of language implementation and the boundary between high-level ideas and machine execution.',
+      'I wrote a small compiler in Rust to follow an expression from source text to LLVM IR. My frontend handles the language. LLVM handles the machine code.',
     href: 'https://github.com/vikram-kangotra/Proto-rs',
     imageSrc: projectImages['proto-rs'],
+    imageAlt:
+      'Editor windows showing Rust compiler source, the Proto grammar, and a small sample program.',
+    imageCaption: 'Compiler source, grammar, and a sample Proto program',
     visual: 'compiler',
   },
   {
@@ -23,9 +26,10 @@ const projects = [
     description:
       'Making network traffic legible. A protocol analyzer for decoding packets and exploring what travels over the wire.',
     detail:
-      'A network protocol analyzer written in Rust for adventurous purposes. Wirebyte explores packet decoding, traffic inspection, and the tools that make network monitoring and troubleshooting possible.',
+      'A Rust packet analyzer that puts the capture list, decoded fields, and raw bytes in one window.',
     href: 'https://github.com/vikram-kangotra/Wirebyte',
     imageSrc: projectImages.wirebyte,
+    imageAlt: 'Wirebyte interface with a table of captured packets and details for the selected packet.',
     visual: 'network',
   },
   {
@@ -40,6 +44,7 @@ const projects = [
       'ZenOS explores operating system design with WebAssembly as a native part of the system. A project driven by curiosity about runtimes and the foundations that applications depend on.',
     href: 'https://github.com/vikram-kangotra/ZenOS',
     imageSrc: projectImages.zenos,
+    imageAlt: 'The ZenOS boot console showing the project name and startup output.',
     visual: 'os',
   },
   {
@@ -68,6 +73,8 @@ const projects = [
       'A GTK4 and libadwaita application that solves Sudoku using Wave Function Collapse. The project brings algorithm exploration together with a native Linux graphical interface.',
     href: 'https://gitlab.com/cyberphantom52/sudoku-solver',
     imageSrc: projectImages['sudoku-solver'],
+    imageAlt: 'Sudoku Solver desktop app with a nine-by-nine puzzle and controls for selecting a puzzle.',
+    relatedPost: 'crafting-a-distinctive-path',
     visual: 'sudoku',
   },
   {

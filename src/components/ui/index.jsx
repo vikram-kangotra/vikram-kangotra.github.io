@@ -31,11 +31,15 @@ export function SEO({
       <meta property="og:description" content={description} />
       <meta property="og:type" content={type} />
       <meta property="og:url" content={`https://vikram-kangotra.github.io${path}`} />
+      <meta property="og:image" content="https://vikram-kangotra.github.io/assets/brand/share-card.png" />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content="Vikram Kangotra, software engineer, beside the VK monogram." />
       {type === 'article' && publishedAt && (
         <meta property="article:published_time" content={publishedAt} />
       )}
       {type === 'article' && <meta name="author" content="Vikram Kangotra" />}
-      <meta name="twitter:card" content="summary" />
+      <meta name="twitter:card" content="summary_large_image" />
     </Head>
   );
 }

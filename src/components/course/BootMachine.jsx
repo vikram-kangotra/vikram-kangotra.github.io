@@ -121,6 +121,15 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
   const importInput = useRef(null);
   const [outputTab, setOutputTab] = useState(hasActiveCheckpoint ? 'check' : 'machine');
   const [toolsOpen, setToolsOpen] = useState(!hasActiveCheckpoint);
+  useEffect(() => {
+    const tab = outputTabs.current[outputTab];
+    const rail = tab?.parentElement;
+    if (!tab || !rail) return;
+    const bounds = rail.getBoundingClientRect();
+    const selected = tab.getBoundingClientRect();
+    if (selected.left < bounds.left) rail.scrollLeft += selected.left - bounds.left;
+    if (selected.right > bounds.right) rail.scrollLeft += selected.right - bounds.right;
+  }, [outputTab, toolsOpen]);
   const [hasBooted, setHasBooted] = useState(false);
   const [blankDisplay, setBlankDisplay] = useState(false);
   const project = useProjectFiles({ chapterSlug, exampleSource, challengeSource, challengeEnabled, guided, playground,
@@ -633,14 +642,14 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
   ];
   const runtimePanels = [
     { id: 'machine', label: 'Machine', Icon: FiTerminal },
-    { id: 'registers', label: 'Registers', Icon: FiCpu },
+    { id: 'registers', label: 'Registers', short: 'CPU', Icon: FiCpu },
     { id: 'build', label: 'Build', Icon: FiCode },
     ...(!playground && !isGuided ? [{ id: 'check', label: 'Check', Icon: FiCheckCircle }] : []),
     { id: 'bytes', label: 'Bytes', Icon: FiCode },
     { id: 'help', label: 'Help', Icon: FiHelpCircle },
   ];
   const panels = isGuided
-    ? [{ id: 'check', label: hasActiveCheckpoint ? 'Check' : 'Run details', Icon: FiCheckCircle }, ...(toolsOpen ? runtimePanels : [])]
+    ? [{ id: 'check', label: hasActiveCheckpoint ? 'Check' : 'Run details', short: hasActiveCheckpoint ? 'Check' : 'Run log', Icon: FiCheckCircle }, ...(toolsOpen ? runtimePanels : [])]
     : runtimePanels;
   const registerPhase = busy ? 'starting' : running ? paused ? 'paused' : 'running' : registers.snapshot ? 'stopped' : 'idle';
   const registerStale = inspectionRevision !== null && inspectionRevision !== sourceRevision.current;
@@ -661,7 +670,7 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
   }
   return <div className={styles.workbench} data-playground={playground ? 'true' : undefined} data-guided={isGuided ? 'true' : undefined} data-tools-open={isGuided ? toolsOpen : undefined} data-output-tab={outputTab}>
     <div className={styles.editorHeader}>
-      <span className={styles.filename}><FiFileText aria-hidden="true" /><span>{hasActiveCheckpoint ? `Checkpoint ${guided.stepIndex + 1} of ${guided.stepCount}` : guided ? 'Lesson workspace' : playground ? 'Your playground' : 'Project'}</span></span>
+      {!playground && <span className={styles.filename}><FiFileText aria-hidden="true" /><span>{hasActiveCheckpoint ? `Checkpoint ${guided.stepIndex + 1} of ${guided.stepCount}` : guided ? 'Lesson workspace' : 'Project'}</span></span>}
       {!guided && <select className={styles.examplePicker} aria-label="Project" value={example} disabled={!restored || busy || stopping || testing} onChange={(event) => chooseExample(event.target.value)}><option value="example">{playground ? 'Assembly routine' : 'Assembly example'}</option>{(challengeEnabled || playground) && <option value="challenge">{playground ? 'Boot sector' : 'Debug challenge'}</option>}<option value="kernel">C kernel project</option></select>}
       <span className={styles.compilerBadge}>{isUefi ? 'C · x86-64 UEFI' : guided?.kind === 'assembly' ? 'NASM · x86' : example === 'kernel' ? 'C + NASM · i386' : 'NASM · x86'}</span>
       <div className={styles.headerActions}>
@@ -671,9 +680,11 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
         <button type="button" aria-label="Export project" title="Download all source files as project JSON" disabled={!restored} onClick={exportProject}><FiDownload aria-hidden="true" /></button>
       </div>
     </div>
-    {playground && <ProjectGuide mode={example} onFile={(path) => { if (Object.hasOwn(project.files, path)) project.selectFile(path); else setStatus('This saved draft has no README.md. Open a fresh starter for the complete project walkthrough.'); }} />}
-    {!project.storageAvailable && <p className={styles.storageWarning} role="status">Browser storage is unavailable. Export your project to keep your work.</p>}
-    {project.storageConflict && example === 'kernel' && <div className={styles.storageWarning} role="status">Another tab changed the saved C project. Your draft is preserved here. <button type="button" onClick={exportProject}>Export this draft</button> <button type="button" disabled={busy || stopping} onClick={project.reloadKernel}>Load latest saved project</button></div>}
+    <div className={styles.workspaceNotices}>
+      {playground && <ProjectGuide mode={example} onFile={(path) => { if (Object.hasOwn(project.files, path)) project.selectFile(path); else setStatus('This saved draft has no README.md. Open a fresh starter for the complete project walkthrough.'); }} />}
+      {!project.storageAvailable && <p className={styles.storageWarning} role="status">Browser storage is unavailable. Export your project to keep your work.</p>}
+      {project.storageConflict && example === 'kernel' && <div className={styles.storageWarning} role="status">Another tab changed the saved C project. Your draft is preserved here. <button type="button" onClick={exportProject}>Export this draft</button> <button type="button" disabled={busy || stopping} onClick={project.reloadKernel}>Load latest saved project</button></div>}
+    </div>
     <div className={styles.editorArea}>
       <ProjectEditor key={example} projectMode={example} files={project.files} activeFile={project.activeFile} onSelectFile={project.selectFile} onEditFile={project.editFile} onCreateFile={project.createFile} onRenameFile={project.renameFile} onDeleteFile={project.deleteFile} startAt={!guided && exercise && example !== 'kernel' ? 'lesson:' : undefined} entryPath={currentEntryPath} revealLocation={revealLocation} disabled={!restored || busy || stopping || submitting} onRun={runSample} />
     </div>
@@ -688,17 +699,17 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
         <button className={`${styles.run} ${guided ? styles.sampleRun : ''}`} type="button" disabled={!restored || busy || stopping || testing || submitting || !canRunWorkspace} onClick={runSample} title={guided ? 'Run an ungraded experiment with your code' : undefined}><FiPlay aria-hidden="true" />{guided ? 'Run' : busy ? 'Building / booting…' : 'Build & run'}</button>
         {hasActiveCheckpoint && <button className={styles.submit} type="button" disabled={!restored || busy || stopping || testing || submitting} aria-busy={submitting} onClick={submitCheckpoint} title="Build, run, and check this checkpoint"><FiCheckCircle aria-hidden="true" />Submit</button>}
         {(!guided || busy || running || testing || stopping || submitting) && <button className={styles.stop} type="button" disabled={stopping || (!busy && !running && !testing && !submitting)} onClick={stop}><FiSquare aria-hidden="true" />{stopping ? 'Stopping…' : 'Stop'}</button>}
-        {playground && <button className={styles.stop} type="button" disabled={!Object.keys(artifacts).length} onClick={downloadBinary}><FiDownload aria-hidden="true" />Download binary</button>}
+        {playground && <button className={styles.stop} type="button" aria-label="Download binary" title="Download binary" disabled={!Object.keys(artifacts).length} onClick={downloadBinary}><FiDownload aria-hidden="true" /><span className={styles.wideDownload}>Download binary</span><span className={styles.shortDownload} aria-hidden="true">Download</span></button>}
         <span className={styles.shortcut}>Ctrl / ⌘ + Enter</span>
         <span className={styles.saved}>{project.storageConflict && example === 'kernel' ? 'Separate draft saved' : project.storageAvailable ? 'Saved in browser' : 'Export to save'}</span>
       </div>
-      {guided && !hasActiveCheckpoint && <p className={styles.checkpointNote}>Run is available while you read. Open a coding checkpoint from the Problem tab when you want to submit a solution.</p>}
+      {guided && !hasActiveCheckpoint && <p className={styles.checkpointNote}>To submit your code, open a checkpoint from the Problem tab.</p>}
       <p className={`${styles.status} ${error ? styles.error : ''}`} role="status" title={status}><span className={styles.statusDot} data-state={error ? 'error' : busy || testing || submitting ? 'busy' : running ? 'running' : 'idle'} /><span className={styles.statusText}>{status}</span></p>
     </div>
     <div className={styles.console}>
       <div className={styles.consoleHeader}>
       <div className={styles.outputTabs} role="tablist" aria-label="Build and machine output">
-        {panels.map(({ id, label, Icon }) => <button key={id} id={`assembly-tab-${id}`} ref={(node) => { outputTabs.current[id] = node; }} type="button" role="tab" aria-controls={`assembly-panel-${id}`} aria-selected={outputTab === id} tabIndex={outputTab === id ? 0 : -1} onClick={() => setOutputTab(id)} onKeyDown={(event) => outputKey(event, id)}><Icon aria-hidden="true" />{label}{id === 'check' && verified && <span className={styles.verifiedDot} role="img" aria-label="Verified" />}{id === 'machine' && diagnostics.length > 0 && <span className={styles.diagnosticCount}>{diagnostics.length}</span>}</button>)}
+        {panels.map(({ id, label, short = label, Icon }) => <button key={id} id={`assembly-tab-${id}`} ref={(node) => { outputTabs.current[id] = node; }} type="button" role="tab" aria-controls={`assembly-panel-${id}`} aria-label={id === 'registers' ? 'CPU registers' : short !== label ? 'Run log and details' : label} title={label} aria-selected={outputTab === id} tabIndex={outputTab === id ? 0 : -1} onClick={() => setOutputTab(id)} onKeyDown={(event) => outputKey(event, id)}><Icon aria-hidden="true" /><span className={styles.tabFullLabel}>{label}</span><span className={styles.tabShortLabel}>{short}</span>{id === 'check' && verified && <span className={styles.verifiedDot} role="img" aria-label="Verified" />}{id === 'machine' && diagnostics.length > 0 && <span className={styles.diagnosticCount}>{diagnostics.length}</span>}</button>)}
         {(!guided || toolsOpen) && <span className={styles.machineState}><span data-running={running && !paused} />{paused ? 'Paused' : running ? 'Powered on' : busy ? 'Starting' : 'Powered off'}</span>}
       </div>
       {guided && <button type="button" className={styles.toolsToggle} aria-expanded={toolsOpen} title={toolsOpen ? 'Hide runtime tools' : 'Open runtime tools'} onClick={() => { setToolsOpen(value => !value); setOutputTab('check'); }}>{toolsOpen ? 'Hide tools' : 'Open tools'}</button>}
@@ -709,7 +720,7 @@ export default function BootMachine({ chapterSlug = 'bootloading', onSolved, onI
           {diagnostics.length > 0 && <details className={styles.diagnostics} open><summary><FiAlertTriangle aria-hidden="true" /> Compiler diagnostics</summary><pre role="status" aria-label="Compiler diagnostics">{diagnostics.join('\n')}</pre></details>}
           <div className={styles.screenShell}>
             <div ref={screen} className={styles.screen} role="region" tabIndex={0} aria-label="Emulated VGA text screen" onPointerDown={playground ? () => screen.current?.focus() : undefined} onFocus={playground ? () => emulator.current?.keyboard_set_status(true) : undefined} onBlur={playground ? () => emulator.current?.keyboard_set_status(false) : undefined} onKeyDownCapture={playground ? event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); emulator.current?.keyboard_set_status(false); screen.current?.blur(); outputTabs.current.machine?.focus(); } } : undefined}><div /><canvas /></div>
-            {!hasBooted && <div className={styles.emptyMachine}><FiCpu aria-hidden="true" /><strong>{busy ? 'Starting your machine…' : isCExercise ? 'Try your C function on x86.' : example === 'kernel' ? 'Build your first C kernel.' : 'Run this chapter’s assembly.'}</strong><span>{isCExercise ? `Run previews one function case; results appear in ${hasActiveCheckpoint ? 'Check' : 'Run details'}. ${isUefi ? 'The UEFI image runs through OVMF/QEMU using the course scripts.' : 'To boot your complete kernel here, choose Run kernel project in Build.'}` : guided ? hasActiveCheckpoint ? 'Write your own program. Use Run to see what it does, then Submit to check the checkpoint.' : 'Write your own program and use Run to inspect its output, registers, and memory while you read.' : playground ? 'Build your project to see its output here. Open Project guide for the reference output and file walkthrough.' : example === 'kernel' ? 'Editable sources → native x86 machine code → a bootable disk.' : exercise ? 'The lesson routine runs on the x86 CPU. Read its result on VGA here.' : example === 'challenge' ? 'This debugging starter prints nothing until you repair the BIOS call.' : 'The working example prints “I booted my own code!”, then halts.'}</span>{!guided && challengeEnabled && example !== 'kernel' && <button type="button" onClick={() => { setOutputTab('check'); requestAnimationFrame(() => outputTabs.current.check?.focus()); }}>{example === 'challenge' ? 'View the challenge →' : 'What should I try next? →'}</button>}</div>}
+            {!hasBooted && <div className={styles.emptyMachine}><FiCpu aria-hidden="true" /><strong>{busy ? 'Starting your machine…' : isCExercise ? 'Try your C function on x86.' : example === 'kernel' ? 'Build your first C kernel.' : 'Program output appears here'}</strong><span>{isCExercise ? `Run previews one function case; results appear in ${hasActiveCheckpoint ? 'Check' : 'Run details'}. ${isUefi ? 'The UEFI image runs through OVMF/QEMU using the course scripts.' : 'To boot your complete kernel here, choose Run kernel project in Build.'}` : guided ? hasActiveCheckpoint ? 'Write your own program. Use Run to see what it does, then Submit to check the checkpoint.' : 'Run your code, then open the register panel to inspect the machine.' : playground ? 'Build your project to see its output here. Open Project guide for the reference output and file walkthrough.' : example === 'kernel' ? 'Editable sources → native x86 machine code → a bootable disk.' : exercise ? 'The lesson routine runs on the x86 CPU. Read its result on VGA here.' : example === 'challenge' ? 'This debugging starter prints nothing until you repair the BIOS call.' : 'The working example prints “I booted my own code!”, then halts.'}</span>{!guided && challengeEnabled && example !== 'kernel' && <button type="button" onClick={() => { setOutputTab('check'); requestAnimationFrame(() => outputTabs.current.check?.focus()); }}>{example === 'challenge' ? 'View the challenge →' : 'What should I try next? →'}</button>}</div>}
           </div>
           {blankDisplay && <div className={styles.displayNotice} role="status"><strong>No VGA text yet.</strong><p>{!exercise && activeRun.current?.source === challengeSource ? 'This debugging starter deliberately uses the wrong BIOS video service. It clears the screen, then halts without printing. Open Check for the task and hints.' : 'The emulator is powered on, but the text display is empty. Check your output instructions and loop. A program can reach HLT without printing anything.'}</p>{!guided && challengeEnabled && example !== 'kernel' && <button type="button" onClick={() => { setOutputTab('check'); requestAnimationFrame(() => outputTabs.current.check?.focus()); }}>Open Check</button>}</div>}
           {!blankDisplay && hasBooted && activeRun.current?.source === exampleSource && <p className={styles.runNote}>{exercise ? 'After the lesson returns, the scaffold halts. The printed result stays visible; change the program and run again.' : 'This example prints once, then halts. Its text stays on screen; edit the message and run again.'}</p>}

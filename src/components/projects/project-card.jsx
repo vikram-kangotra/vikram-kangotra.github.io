@@ -1,15 +1,28 @@
 import Link from 'next/link';
 import { Arrow } from '@/components/ui';
 import ProjectVisual from './project-visual';
-export default function ProjectCard({ project, index = 0, heading: Heading = 'h2' }) {
+export default function ProjectCard({ project, heading: Heading = 'h2', lead = false, screenshot = false }) {
   return (
-    <Link className="project-card" href={`/projects/${project.slug}`}>
-      <ProjectVisual visual={project.visual} />
-      <div className="project-card-body">
-        <div className="project-kicker">
-          <span>{project.label}</span>
-          <span>{String(index + 1).padStart(2, '0')}</span>
+    <Link
+      className={`project-card${lead ? ' project-card-lead' : ''}`}
+      href={`/projects/${project.slug}`}
+    >
+      {screenshot ? (
+        <div className="project-card-shot">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={project.imageSrc.src}
+            srcSet={project.imageSrcSet}
+            sizes={lead ? '(max-width: 760px) 92vw, 51vw' : '(max-width: 760px) 92vw, 32vw'}
+            width={project.imageSrc.width}
+            height={project.imageSrc.height}
+            alt={project.imageAlt}
+            loading={lead ? 'eager' : 'lazy'}
+            decoding="async"
+          />
         </div>
+      ) : <ProjectVisual visual={project.visual} />}
+      <div className="project-card-body">
         <Heading>
           {project.name}
           <Arrow />

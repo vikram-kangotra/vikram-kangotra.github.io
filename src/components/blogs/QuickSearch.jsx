@@ -1,61 +1,82 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { topicsFor } from '@/constants/topics';
-export default function QuickSearch({ blogs = [] }) {
+import { rankWriting } from '@/utils/writingSearch';
+export default function QuickSearch({ blogs = [], onOpen }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const input = useRef(null);
+  const resultList = useRef(null);
+  const following = useRef(false);
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const matches = blogs.filter((blog) =>
-    `${blog.title} ${blog.excerpt || ''} ${topicsFor(blog.slug).join(' ')}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase())
-  );
-  const results = matches.slice(0, 6);
+  const trimmed = query.trim();
+  const matches = rankWriting(blogs, trimmed);
+  const results = matches.slice(0, trimmed ? 6 : 3);
   function close() {
     dialog.current?.close();
   }
-  function open() {
+  const open = useCallback(() => {
+    if (!dialog.current || dialog.current.open) return;
+    onOpen?.();
     setQuery('');
     dialog.current.showModal();
-    input.current?.focus();
+    if (resultList.current) resultList.current.scrollTop = 0;
+    input.current?.focus({ preventScroll: true });
+  }, [onOpen]);
+  function closeForResult(event) {
+    if (event && (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+    following.current = true;
+    close();
   }
   useEffect(() => {
     function key(event) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (dialog.current.open) dialog.current.close();
-        else {
-          setQuery('');
-          dialog.current.showModal();
-          input.current?.focus();
-        }
+        if (dialog.current?.open) dialog.current.close();
+        else open();
       }
     }
     document.addEventListener('keydown', key);
     const change = () => dialog.current?.close();
+    const complete = () => {
+      if (!following.current) return;
+      following.current = false;
+      requestAnimationFrame(() => document.getElementById('main-content')?.focus({ preventScroll: true }));
+    };
+    const cancel = () => {
+      if (!following.current) return;
+      following.current = false;
+      trigger.current?.focus();
+    };
     router.events.on('routeChangeStart', change);
+    router.events.on('routeChangeComplete', complete);
+    router.events.on('routeChangeError', cancel);
     return () => {
       document.removeEventListener('keydown', key);
       router.events.off('routeChangeStart', change);
+      router.events.off('routeChangeComplete', complete);
+      router.events.off('routeChangeError', cancel);
     };
-  }, [router.events]);
+  }, [router.events, open]);
   function navigate(event) {
-    if (event.key === 'ArrowDown') {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const items = [input.current, ...dialog.current.querySelectorAll('.quick-result')];
-      items[(items.indexOf(document.activeElement) + 1) % items.length]?.focus();
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      const items = [input.current, ...dialog.current.querySelectorAll('.quick-result')];
-      items[(items.indexOf(document.activeElement) - 1 + items.length) % items.length]?.focus();
+      const current = items.indexOf(document.activeElement);
+      const next = current < 0
+        ? (event.key === 'ArrowDown' ? 0 : items.length - 1)
+        : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
     }
     if (event.key === 'Enter' && document.activeElement === input.current) {
       event.preventDefault();
-      if (results.length) router.push(`/blogs/${results[0].slug}`);
+      if (results.length) {
+        closeForResult();
+        router.push(`/blogs/${results[0].slug}`);
+      }
     }
   }
   return (
@@ -64,9 +85,9 @@ export default function QuickSearch({ blogs = [] }) {
         ref={trigger}
         className="quick-search-trigger"
         onClick={open}
-        aria-labelledby="quick-search-label quick-search-shortcut"
+        aria-label="Search writing"
         aria-keyshortcuts="Meta+K Control+K"
-        title="Search articles"
+        title="Search writing"
         aria-haspopup="dialog"
       >
         <svg
@@ -81,15 +102,15 @@ export default function QuickSearch({ blogs = [] }) {
           <circle cx="10" cy="10" r="6" />
           <path d="m15 15 5 5" />
         </svg>
-        <span id="quick-search-label">Search</span>
-        <kbd id="quick-search-shortcut">⌘ K</kbd>
+        <span aria-hidden="true">Search writing</span>
+        <kbd aria-hidden="true">⌘ K</kbd>
       </button>
       <dialog
         ref={dialog}
         className="quick-search-dialog"
         aria-labelledby="quick-search-title"
         onKeyDown={navigate}
-        onClose={() => trigger.current?.focus()}
+        onClose={() => { if (!following.current) trigger.current?.focus(); }}
         onClick={(e) => {
           if (e.target === dialog.current) {
             const b = dialog.current.getBoundingClientRect();
@@ -103,12 +124,13 @@ export default function QuickSearch({ blogs = [] }) {
           }
         }}
       >
-        <div className="quick-search-top">
-          <h2 id="quick-search-title">Find your next read</h2>
+        <div className="quick-search-controls">
+          <div className="quick-search-top">
+          <h2 id="quick-search-title">Search writing</h2>
           <button className="dialog-close" onClick={close} title="Close search (Esc)">
             Close
           </button>
-        </div>
+          </div>
         <label htmlFor="quick-search-input" className="sr-only">
           Search all posts
         </label>
@@ -120,11 +142,16 @@ export default function QuickSearch({ blogs = [] }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="quick-results">
-          <p className="eyebrow">{query ? 'SEARCH RESULTS' : 'FROM THE NOTEBOOK'}</p>
+        </div>
+        <div className="quick-results" ref={resultList}>
+          <p className="quick-results-title" aria-hidden="true">
+            {trimmed
+              ? `${matches.length} ${matches.length === 1 ? 'result' : 'results'}`
+              : 'Recent articles'}
+          </p>
           <p className="sr-only" role="status">
             {matches.length} {matches.length === 1 ? 'article' : 'articles'}
-            {query.trim() ? ` matching ${query.trim()}` : ''}.
+            {trimmed ? ` matching ${trimmed}` : ''}.
             {matches.length > results.length
               ? ` Showing the first ${results.length}; browse all writing for every result.`
               : ''}
@@ -134,25 +161,30 @@ export default function QuickSearch({ blogs = [] }) {
               className="quick-result"
               key={blog.slug}
               href={`/blogs/${blog.slug}`}
-              onClick={close}
+              onClick={closeForResult}
             >
               <span>{blog.title}</span>
               <small>{topicsFor(blog.slug).join(' / ')}</small>
             </Link>
           ))}
           {results.length === 0 && (
-            <p className="quick-empty">
-              {blogs.length
-                ? 'No matches. Try “Rust” or “GSoC”.'
-                : 'Explore the writing archive to find a story.'}
-            </p>
+            <div className="quick-empty">
+              <strong>
+                {blogs.length && trimmed ? `Nothing matched “${trimmed}”.` : 'No articles to show.'}
+              </strong>
+              <p>
+                {blogs.length
+                  ? 'Try a topic like boot, Rust, or GSoC.'
+                  : 'Try the writing archive instead.'}
+              </p>
+            </div>
           )}
           <Link
-            href={query.trim() ? { pathname: '/blogs', query: { q: query.trim() } } : '/blogs'}
+            href={trimmed && matches.length ? { pathname: '/blogs', query: { q: trimmed } } : '/blogs'}
             className="quick-result quick-all"
-            onClick={close}
+            onClick={closeForResult}
           >
-            Browse all writing <span>→</span>
+            {trimmed && matches.length ? 'See results in the writing archive' : 'Browse the writing archive'}
           </Link>
         </div>
         <div className="quick-hint">

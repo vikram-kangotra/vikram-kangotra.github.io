@@ -1,0 +1,49 @@
+.field {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 1;
+  min-height: 108px;
+  overflow: hidden;
+  background:
+    radial-gradient(color-mix(in srgb, var(--line) 65%, var(--soft)) 0.8px, transparent 1px) 0 0 / 16px 16px,
+    var(--soft);
+  border-bottom: 1px solid var(--line);
+}
+.drawing {
+  display: block;
+  width: 100%;
+  max-width: 500px;
+  stroke: var(--diagram-edge);
+  stroke-width: 1.15;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.drawing text {
+  stroke: none;
+  fill: var(--muted);
+  text-anchor: middle;
+  font: 11.5px var(--mono);
+  letter-spacing: 1px;
+}
+.drawing .accent {
+  stroke: var(--accent);
+  stroke-width: 1.7;
+}
+.drawing .accentText {
+  fill: var(--accent);
+  font-weight: 700;
+}
+.ping {
+  fill: var(--accent);
+  stroke: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawing :is(path, rect, circle) {
+    transition:
+      stroke 220ms,
+      transform 330ms;
+  }
+  a:is(:hover, :focus-visible) .ping {
+    transform: translateX(49px);
+  }
+}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
+import { FiChevronDown } from 'react-icons/fi';
 import { chapters } from '@/course';
 import { SEO } from '@/components/ui';
 import CourseShell from '@/components/course/CourseShell';
@@ -24,19 +25,28 @@ export default function Topic({ topic, chapter, section }) {
   }
   function followAnchor(event, id) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const disclosure = event.currentTarget.closest('details');
+    if (disclosure) disclosure.open = false;
     setPractice(false);
     requestAnimationFrame(() => { const target = document.getElementById(id); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }); });
   }
   const lessonHref = `/learn/os/${chapter.slug}#lesson-${section.id}`;
+  const contentsLinks = () => <ol>
+    <li><a href="#topic-explanation-title" onClick={event => followAnchor(event, 'topic-explanation-title')}>Overview</a></li>
+    {outline.map(item => <li key={item.id}><a href={`#${item.id}`} onClick={event => followAnchor(event, item.id)}>{item.title}</a></li>)}
+  </ol>;
   return <CourseShell context="Topic reference">
     <SEO title={`${topic.title}: Vikram Kangotra`} description={topic.intro[0].replace(/`/g, '').slice(0, 160)} path={`/learn/os/reference/${topic.id}`} />
     <div className={`${styles.page} ${styles.detailPage}`}>
-      <nav className={styles.breadcrumbs} aria-label="Breadcrumb"><ol><li><Link prefetch={false} href="/learn/os">OS course</Link></li><li><Link prefetch={false} href="/learn/os/reference">Topic reference</Link></li><li><Link prefetch={false} href={`/learn/os/${chapter.slug}`}>{chapter.title}</Link></li></ol></nav>
-      <header className={styles.topicHeader}><p className={styles.eyebrow}>Topic reference</p><h1>{topic.title}</h1><p className={styles.lessonLink}>In the course: <Link prefetch={false} href={lessonHref}>{section.title}</Link></p></header>
+      <nav className={styles.breadcrumbs} aria-label="Breadcrumb"><ol><li><Link prefetch={false} href="/learn/os">OS course</Link></li><li><Link prefetch={false} href="/learn/os/reference">Topic reference</Link></li></ol></nav>
+      <header className={styles.topicHeader}><h1>{topic.title}</h1><p className={styles.lessonLink}><Link prefetch={false} href={lessonHref}>Read the course lesson</Link></p></header>
+      <details className={styles.mobileContents}>
+        <summary>On this page <FiChevronDown aria-hidden="true" /></summary>
+        <nav aria-label="On this page">{contentsLinks()}</nav>
+      </details>
       <div className={styles.topicLayout}>
         <aside className={styles.topicRail}>
-          <nav aria-label="On this page"><h2>On this page</h2><ol><li><a href="#topic-explanation-title" onClick={event => followAnchor(event, 'topic-explanation-title')}>Overview</a></li>{outline.map(item => <li key={item.id}><a href={`#${item.id}`} onClick={event => followAnchor(event, item.id)}>{item.title}</a></li>)}</ol></nav>
-          <div className={styles.railLinks}><Link prefetch={false} href="/learn/os/reference">All topics</Link><Link prefetch={false} href={lessonHref}>Read the course lesson</Link></div>
+          <nav aria-label="On this page"><h2>On this page</h2>{contentsLinks()}</nav>
         </aside>
         <article className={styles.topicBody}>
           {hasPractice && <div className={styles.viewSwitch} role="group" aria-label="Topic view"><button type="button" aria-pressed={!practice} onClick={() => select(false)}>Explanation</button><button type="button" aria-pressed={practice} onClick={() => select(true)}>Problems and solutions</button></div>}
@@ -57,7 +67,7 @@ export function getStaticPaths() { return { paths: chapters.flatMap(chapter => c
 export function getStaticProps({ params }) {
   for (const chapter of chapters) for (const section of chapter.sections) {
     const topic = section.topics?.find(item => item.id === params.topic);
-    if (topic) return { props: { topic, chapter: { title: chapter.title, slug: chapter.slug }, section: { id: section.id, title: section.title } } };
+    if (topic) return { props: { topic, chapter: { slug: chapter.slug }, section: { id: section.id, title: section.title } } };
   }
   return { notFound: true };
 }

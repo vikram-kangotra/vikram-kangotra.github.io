@@ -2,7 +2,6 @@
 .inspector :is(h3,h4,p,dl,dd){margin:0}
 .inspector code,.summary dd{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-variant-numeric:tabular-nums}
 .header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-.eyebrow{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px}
 .header h3{font-size:20px;line-height:1.4;font-weight:650;letter-spacing:-.03em}
 .pause{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap}
 .pause:disabled{opacity:.5}.pause:enabled:hover{border-color:var(--accent);color:var(--accent)}

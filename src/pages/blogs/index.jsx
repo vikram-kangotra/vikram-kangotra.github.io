@@ -1,5 +1,5 @@
 import { getAllBlogs } from '@/utils/mdx';
-import { SEO, Eyebrow } from '@/components/ui';
+import { SEO } from '@/components/ui';
 import Explorer from '@/components/blogs/Explorer';
 export default function Writing({ blogs }) {
   return (
@@ -10,13 +10,8 @@ export default function Writing({ blogs }) {
         path="/blogs"
       />
       <div className="writing-intro">
-        <Eyebrow>THE COMPLETE NOTEBOOK</Eyebrow>
-        <h1>Pick a rabbit hole.</h1>
-        <p>
-          Stories from the workbench. Lessons from open source.
-          <br />
-          Find your next read, or come back to one you saved.
-        </p>
+        <h1>Writing</h1>
+        <p>Notes on what happens beneath the surface of software, and what I learn building it.</p>
       </div>
       <Explorer blogs={blogs} />
     </div>

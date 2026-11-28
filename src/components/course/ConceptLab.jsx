@@ -58,7 +58,6 @@ function Prediction({ question, expected, explanation, ready = true, prerequisit
     onSolved?.();
   };
   return <div className={styles.challenge}>
-    <span className={styles.eyebrow}>Work it out</span>
     <Field label={question} value={answer} onChange={value => { setAnswer(value); setFeedback(''); }} placeholder="Your prediction, decimal or 0x…" />
     <button type="button" onClick={check}>Check my reasoning</button>
     {feedback && current && <Result success={correct}>{feedback}</Result>}
@@ -435,9 +434,9 @@ const LABS = {
 
 export default function ConceptLab({ type = 'gdt', onSolved }) {
   const [title, Lab] = LABS[type] || LABS.gdt;
-  return <section className={styles.lab} aria-label={`${title} interactive concept lab`}>
-    <div className={styles.labHeader}><span className={styles.eyebrow}>Interactive concept lab</span><span className={styles.badge}>Interactive concept simulation</span></div>
-    <h3>{title}</h3>
+  const titleId = useId();
+  return <section className={styles.lab} aria-labelledby={titleId}>
+    <h3 id={titleId}>{title}</h3>
     <Lab key={type} onSolved={onSolved} />
   </section>;
 }

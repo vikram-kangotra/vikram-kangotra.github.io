@@ -71,7 +71,7 @@ export default function RegisterInspector({ snapshot, error, phase, stale, onTog
   }
   return <section className={styles.inspector} aria-label="CPU register inspector" data-register-inspector data-cpu-registers>
     <header className={styles.header}>
-      <div><p className={styles.eyebrow}><FiCpu aria-hidden="true" /> Inside the CPU</p><h3>Registers</h3></div>
+      <h3>CPU registers</h3>
       <button type="button" className={styles.pause} disabled={!canPause} onClick={onTogglePause} aria-label={pauseBusy ? 'Please wait…' : paused ? 'Resume machine' : 'Pause machine'}>{paused ? <FiPlay aria-hidden="true" /> : <FiPause aria-hidden="true" />}{pauseBusy ? 'Please wait…' : paused ? 'Resume' : 'Pause'}</button>
     </header>
     {error && <p className={styles.notice} role="status">{typeof error === 'string' ? error : error.message || 'The CPU register sample is unavailable.'}</p>}

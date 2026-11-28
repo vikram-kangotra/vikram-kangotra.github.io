@@ -70,6 +70,8 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
   const [workspaceMounted, setWorkspaceMounted] = useState(false);
   const [workspacePinned, setWorkspacePinned] = useState(false);
   const workspaceTrigger = useRef(null);
+  const mobileReadSwitch = useRef(null);
+  const mobilePracticeSwitch = useRef(null);
   const [split, setSplit] = useState(45);
   const [dragging, setDragging] = useState(false);
   const [chapterQuery, setChapterQuery] = useState('');
@@ -343,6 +345,28 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
   const matchingTopics = chapterQuery.trim() ? searchTopics(catalog, chapterQuery) : [];
   const searching = !!chapterQuery.trim();
 
+  const previousLessonLabel = readerTab === 'lesson' ? 'Previous lesson' : 'Back to lesson';
+  const mobileReadingLabel = readerTabs.find((tab) => tab.id === readerTab)?.label || 'Lesson';
+  const needsCheckpoint = atCheckpoint && !checkpointPassed && !checkpointSkipped;
+  const nextLessonLabel = furtherPractice && readerTab === 'problem'
+    ? 'Back to lesson'
+    : readerTab === 'problem'
+      ? checkpointPassed || checkpointSkipped ? 'Continue reading' : 'Write solution'
+      : readerTab === 'lesson'
+        ? needsCheckpoint
+          ? checkpointReady ? 'Return to coding checkpoint' : 'Open coding checkpoint'
+          : lessonIndex + 1 === chapter.sections.length ? 'Finish chapter reading' : 'Read & continue'
+        : 'Continue reading';
+  const shortNextLabel = readerTab === 'lesson' && needsCheckpoint
+    ? 'Checkpoint'
+    : nextLessonLabel === 'Finish chapter reading' ? 'Finish reading' : nextLessonLabel;
+
+  function switchMobilePane(pane) {
+    setMobilePane(pane);
+    const target = pane === 'reading' ? mobilePracticeSwitch : mobileReadSwitch;
+    requestAnimationFrame(() => target.current?.focus({ preventScroll: true }));
+  }
+
   return <>
     <SEO title={`${chapter.title}: Building an OS from Scratch`} description={chapter.subtitle} path={`/learn/os/${chapter.slug}`} />
     <nav className={styles.chapterBar} aria-label="Chapter navigation">
@@ -351,13 +375,16 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
       <div className={styles.chapterArrows}>{previous ? <Link prefetch={false} href={`/learn/os/${previous.slug}`} aria-label={`Previous chapter: ${previous.title}`} title={previous.title}><FiChevronLeft /></Link> : <span aria-hidden="true"><FiChevronLeft /></span>}{next ? <Link prefetch={false} href={`/learn/os/${next.slug}`} aria-label={`Next chapter: ${next.title}`} title={next.title}><FiChevronRight /></Link> : <span aria-hidden="true"><FiChevronRight /></span>}</div>
       <span className={styles.chapterState}>{completed ? <><FiCheckCircle /> Completed</> : <><span className={styles.statusDot} /> In progress</>}</span>
     </nav>
-    {workspaceOpen && <div className={styles.mobileTabs} aria-label="Workspace view"><button aria-pressed={mobilePane === 'reading'} onClick={() => setMobilePane('reading')}><FiBookOpen /> {readerTab === 'problem' ? 'Problem' : 'Lesson'}</button><button aria-pressed={mobilePane === 'practice'} onClick={() => setMobilePane('practice')}><FiTerminal /> {practiceTab === 'explore' ? 'Visual model' : 'Workspace'}</button></div>}
     <div ref={columns} className={styles.columns} data-mobile-pane={mobilePane} data-workspace={workspaceOpen} data-focus={focusMode} data-dragging={dragging} style={{ '--reading-width': `${split}fr`, '--practice-width': `${100 - split}fr` }}>
       <aside className={styles.chapterRail} hidden={workspaceOpen}>
         <ChapterOutline chapter={chapter} lessonIndex={lessonIndex} readLessons={readLessons} guide={guide} state={state} gate={gate} onSelectLesson={goLesson} />
       </aside>
       <section id="chapter-reading" className={styles.reading} aria-label="Chapter reading">
-        <div className={styles.paneTop}><Tabs id="reader" label="Reading views" items={readerTabs} active={readerTab} onChange={selectReaderTab} /><button ref={workspaceTrigger} className={styles.workspaceToggle} aria-label={workspaceOpen ? 'Hide workspace' : 'Open workspace'} aria-expanded={workspaceOpen} aria-controls="chapter-practice" onClick={() => workspaceOpen ? closeWorkspace() : openPractice('machine', 'machine-lab')} title={workspaceOpen ? 'Hide workspace' : 'Open workspace'}><FiTerminal /><span>{workspaceOpen ? 'Hide workspace' : 'Open workspace'}</span></button></div>
+        <div className={styles.paneTop}>
+          <Tabs id="reader" label="Reading views" items={readerTabs} active={readerTab} onChange={selectReaderTab} />
+          <button ref={workspaceTrigger} className={styles.workspaceToggle} aria-label={workspaceOpen ? 'Hide workspace' : 'Open workspace'} aria-expanded={workspaceOpen} aria-controls="chapter-practice" onClick={() => workspaceOpen ? closeWorkspace() : openPractice('machine', 'machine-lab')} title={workspaceOpen ? 'Hide workspace' : 'Open workspace'}><FiTerminal aria-hidden="true" /><span>{workspaceOpen ? 'Hide workspace' : 'Open workspace'}</span></button>
+          {workspaceOpen && <button ref={mobilePracticeSwitch} className={styles.paneSwitch} type="button" aria-controls="chapter-practice" onClick={() => switchMobilePane('practice')}><FiTerminal aria-hidden="true" /><span>{practiceTab === 'explore' ? 'Model' : 'Code'}</span></button>}
+        </div>
         {navigationNotice && <div className={styles.accessNotice} role="status" aria-label="Lesson access"><FiLock aria-hidden="true" /><div><strong>Lesson {navigationNotice.requested + 1} is locked.</strong><p>Pass or skip the checkpoint in lesson {navigationNotice.lessonIndex + 1} to continue: {guide.steps[navigationNotice.stepIndex].title}.</p><button type="button" onClick={() => openCheckpoint(navigationNotice.stepIndex)}>Open required checkpoint <FiArrowRight aria-hidden="true" /></button></div></div>}
         <div ref={readerScroll} className={styles.readerScroll}>
           <div id="reader-panel-lesson" role="tabpanel" aria-labelledby="reader-tab-lesson" hidden={readerTab !== 'lesson' || blockedLesson} tabIndex={0}>
@@ -382,18 +409,25 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
           </div>
           <div id="reader-panel-problem" role="tabpanel" aria-labelledby="reader-tab-problem" hidden={readerTab !== 'problem' || blockedLesson} tabIndex={0} className={styles.problem}>
             {furtherPractice ? <><h2 ref={problemHeading} tabIndex={-1}>Further practice: {section.title}</h2><div className={styles.problemActions}><button type="button" onClick={() => selectReaderTab('lesson')}>Back to supporting lesson</button><button type="button" onClick={() => { setFurtherPractice(false); openCheckpoint(buildIndex); }}>Open coding checkpoint</button></div><TopicExercises key={section.id} topics={section.topics} /></> : <>
-            <div className={styles.problemTop}><span className={styles.eyebrow}>CHECKPOINT {buildIndex + 1} OF {guide.steps.length}</span><span className={styles.problemStatus}>{checkpointPassed ? 'Passed' : checkpointSkipped ? 'Skipped' : 'Ready to solve'}</span></div>
-            <nav className={styles.problemNavigation} aria-label="Coding problems"><button type="button" disabled={buildIndex === 0 || checkpointBusy} onClick={() => openCheckpoint(buildIndex - 1)}><FiChevronLeft aria-hidden="true" /> Previous problem</button><button type="button" disabled={nextProblemLesson < 0 || lessonLocked(nextProblemLesson) || checkpointBusy} title={nextProblemLesson < 0 ? 'This is the last problem in this chapter.' : lockReason(nextProblemLesson) || undefined} onClick={() => openCheckpoint(buildIndex + 1)}>Next problem <FiChevronRight aria-hidden="true" /></button></nav>
-            <h2 ref={problemHeading} tabIndex={-1}>Coding checkpoint</h2>
-            <p className={styles.lead}>Use the requirements below to build your solution. Run lets you experiment; Submit checks the checkpoint.</p>
-            <div className={styles.problemActions}><button type="button" onClick={() => selectReaderTab('lesson')}><FiBookOpen aria-hidden="true" /> Read the supporting lesson</button><button type="button" onClick={writeSolution}><FiTerminal aria-hidden="true" /> Write your solution</button></div>
-            <CheckpointBrief brief={buildStep.brief} interfaceCode={buildStep.interface ? { language: 'c', filename: guide.file, source: buildStep.interface } : undefined} />
+            <CheckpointBrief
+              brief={buildStep.brief}
+              headingRef={problemHeading}
+              total={guide.steps.length}
+              status={checkpointPassed ? 'Passed' : checkpointSkipped ? 'Skipped' : undefined}
+              interfaceCode={buildStep.interface ? { language: 'c', filename: guide.file, source: buildStep.interface } : undefined}
+            >
+              <div className={styles.problemActions}>
+                <button type="button" className={styles.writeSolution} onClick={writeSolution}><FiTerminal aria-hidden="true" /> Write solution</button>
+                <button type="button" onClick={() => selectReaderTab('lesson')}><FiBookOpen aria-hidden="true" /> Read lesson</button>
+              </div>
+              <nav className={styles.problemNavigation} aria-label="Coding problems"><button type="button" disabled={buildIndex === 0 || checkpointBusy} onClick={() => openCheckpoint(buildIndex - 1)}><FiChevronLeft aria-hidden="true" /> Previous problem</button><button type="button" disabled={nextProblemLesson < 0 || lessonLocked(nextProblemLesson) || checkpointBusy} title={nextProblemLesson < 0 ? 'This is the last problem in this chapter.' : lockReason(nextProblemLesson) || undefined} onClick={() => openCheckpoint(buildIndex + 1)}>Next problem <FiChevronRight aria-hidden="true" /></button></nav>
+            </CheckpointBrief>
             {!checkpointPassed && !checkpointSkipped && <div className={styles.skipCheckpoint}><button type="button" disabled={checkpointBusy} onClick={skipCheckpoint}>Skip checkpoint</button><span>{checkpointBusy ? 'Wait for the current run or submission to finish, or stop it in the workspace.' : 'Continue reading and return to this problem later. Skipping does not count as a pass.'}</span></div>}
             <TopicExercises key={section.id} topics={section.topics} />
             </>}
           </div>
           <div id="reader-panel-overview" role="tabpanel" aria-labelledby="reader-tab-overview" hidden={readerTab !== 'overview'} tabIndex={0} className={styles.guide}>
-            <span className={styles.eyebrow}>CHAPTER {chapterNumber} · {chapter.phase}</span><h2>{chapter.title}</h2><p className={styles.lead}>{chapter.subtitle}</p><div className={styles.guideMeta}><span><FiClock /> {chapter.minutes} min guided work</span><span><FiBookOpen /> {chapter.sections.length} lessons</span></div>
+            <h2>{chapter.title}</h2><p className={styles.lead}>{chapter.subtitle}</p><div className={styles.guideMeta}><span>{chapter.phase}</span><span><FiClock aria-hidden="true" /> {chapter.minutes} min guided work</span><span><FiBookOpen aria-hidden="true" /> {chapter.sections.length} lessons</span></div>
             <ChapterStudyPlan plan={chapter.studyPlan} />
             <h3>Learning objectives</h3><ul className={styles.outcomes}>{chapter.outcomes.map((item) => <li key={item}><FiCheck /><span>{item}</span></li>)}</ul>
             <details className={styles.prerequisites}><summary>Before you begin</summary><ul>{chapter.prerequisites.map((item) => <li key={item}>{item}</li>)}</ul></details>
@@ -401,7 +435,7 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
             <div className={styles.resources}><h3>References</h3>{chapter.sources.filter(source => !source.url.startsWith('/course/') || (state.read && chapterAttempted)).map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.title}<FiExternalLink /></a>)}{state.read && chapterAttempted && <a href="/course/module-1-source.tar.gz" download><span><FiDownload /> Module 1 reference project: compare after your build</span><FiArrowRight /></a>}</div>
           </div>
           <div id="reader-panel-review" role="tabpanel" aria-labelledby="reader-tab-review" hidden={readerTab !== 'review'} tabIndex={0} className={styles.checkpoint}>
-            <span className={styles.eyebrow}>CHAPTER PROGRESS</span><h2 id="checkpoint-heading" tabIndex={-1}>{completed ? 'Chapter completed.' : 'Your next steps.'}</h2><p className={styles.lead}>Follow your progress through the lessons and guided practice. Your work stays saved on this device.</p>
+            <h2 id="checkpoint-heading" tabIndex={-1}>{completed ? 'Chapter complete' : 'Chapter progress'}</h2><p className={styles.lead}>Your lessons and checkpoint progress are saved on this device.</p>
             <div className={styles.checkpointSteps}>{steps.map((step, i) => <button key={step.label} onClick={step.action} className={step.done ? styles.stepComplete : ''}><span>{step.done ? <FiCheck /> : String(i + 1).padStart(2, '0')}</span><div><strong>{step.label}</strong><small>{step.detail}</small></div><FiArrowRight /></button>)}</div>
             <label className={styles.readCheck}><input type="checkbox" checked={!!state.read} onChange={(event) => update({ read: event.target.checked, lessons: event.target.checked ? chapter.sections.map((_, i) => i) : [], complete: false })} /><span>I have read the chapter and traced its worked examples.</span></label>
             {!ready && <div className={styles.remaining} id="chapter-remaining"><strong>Before you finish</strong><ul>{remaining.map(item => <li key={item}>{item}</li>)}</ul></div>}
@@ -410,16 +444,24 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
             <p className={styles.small}>Completion records the guided practice above. Building and validating these ideas in your full kernel is a separate milestone.</p>
             {guide.kind === 'project' && <details className={styles.experiments}><summary>Further experiments <span>Optional</span></summary><p>Use these cases to review or extend your experiments. Some require additional kernel facilities. Record a case after you have run it; these notes do not affect chapter completion or independently verify your kernel. Editing your code clears them.</p><fieldset><legend>Cases you have tried</legend>{chapter.challenge.checks.map((text, index) => <label key={text}><input type="checkbox" checked={(state.checks || []).includes(index)} onChange={() => update({ checks: (state.checks || []).includes(index) ? state.checks.filter(item => item !== index) : [...(state.checks || []), index] })} /><span>{text}</span></label>)}</fieldset></details>}
             {!storageAvailable && <p role="status">Browser storage is unavailable. Download your code before leaving.</p>}
-            <div className={styles.carry}><span className={styles.eyebrow}>PROJECT APPLICATION</span><p>{chapter.nextBuild}</p></div>
-            {next && <Link prefetch={false} className={styles.nextChapter} href={`/learn/os/${next.slug}`}><div><small>UP NEXT · CHAPTER {next.id}</small><strong>{next.title}</strong></div><FiArrowRight /></Link>}
+            <div className={styles.carry}><h3>Apply it to your project</h3><p>{chapter.nextBuild}</p></div>
+            {next && <Link prefetch={false} className={styles.nextChapter} href={`/learn/os/${next.slug}`}><div><small>Next chapter</small><strong>{next.title}</strong></div><FiArrowRight aria-hidden="true" /></Link>}
           </div>
         </div>
-        <footer className={styles.lessonFooter}><button className={styles.previousLesson} disabled={readerTab === 'lesson' && lessonIndex === 0} onClick={() => readerTab !== 'lesson' ? selectReaderTab('lesson') : goLesson(lessonIndex - 1)}><FiChevronLeft /><span>{readerTab === 'lesson' ? 'Previous' : 'Back to lesson'}</span></button><span className={styles.lessonCount}>{readerTab === 'problem' ? `${buildIndex + 1} / ${guide.steps.length}` : `${lessonIndex + 1} / ${chapter.sections.length}`}</span><button className={styles.nextLesson} onClick={furtherPractice && readerTab === 'problem' ? () => selectReaderTab('lesson') : readerTab === 'lesson' ? completeLesson : readerTab === 'problem' ? checkpointPassed || checkpointSkipped ? completeLesson : writeSolution : () => selectReaderTab('lesson')}>{furtherPractice && readerTab === 'problem' ? 'Back to lesson' : readerTab === 'problem' ? checkpointPassed || checkpointSkipped ? 'Continue reading' : 'Write solution' : readerTab === 'lesson' ? atCheckpoint && !checkpointPassed && !checkpointSkipped ? checkpointReady ? 'Return to coding checkpoint' : 'Open coding checkpoint' : lessonIndex + 1 === chapter.sections.length ? 'Finish chapter reading' : 'Read & continue' : 'Continue reading'}<FiArrowRight /></button></footer>
+        <footer className={styles.lessonFooter}>
+          <button className={styles.previousLesson} disabled={readerTab === 'lesson' && lessonIndex === 0} onClick={() => readerTab !== 'lesson' ? selectReaderTab('lesson') : goLesson(lessonIndex - 1)}>
+            <FiChevronLeft aria-hidden="true" /><span className={styles.fullAction}>{previousLessonLabel}</span><span className={styles.shortAction}>Back</span>
+          </button>
+          <span className={styles.lessonCount}>{readerTab === 'problem' ? `${buildIndex + 1} / ${guide.steps.length}` : `${lessonIndex + 1} / ${chapter.sections.length}`}</span>
+          <button className={styles.nextLesson} onClick={furtherPractice && readerTab === 'problem' ? () => selectReaderTab('lesson') : readerTab === 'lesson' ? completeLesson : readerTab === 'problem' ? checkpointPassed || checkpointSkipped ? completeLesson : writeSolution : () => selectReaderTab('lesson')}>
+            <span className={styles.fullAction}>{nextLessonLabel}</span><span className={styles.shortAction}>{shortNextLabel}</span><FiArrowRight aria-hidden="true" />
+          </button>
+        </footer>
       </section>
       <div hidden={!workspaceOpen} role="separator" aria-label="Resize reading and coding panes" aria-controls="chapter-reading" aria-orientation="vertical" aria-valuemin={35} aria-valuemax={60} aria-valuenow={Math.round(split)} tabIndex={0} className={styles.divider} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setDragging(true); }} onPointerMove={drag} onPointerUp={(event) => { setDragging(false); event.currentTarget.releasePointerCapture(event.pointerId); }} onPointerCancel={() => setDragging(false)} onKeyDown={resizeKey} onDoubleClick={() => resize(45)} title="Drag to resize; arrow keys adjust; double-click to reset"><span /></div>
       <section id="chapter-practice" hidden={!workspaceOpen} className={styles.practice} aria-label="Interactive workspace">
         <h2 className={styles.srOnly}>Interactive workspace</h2>
-        <div className={styles.paneTop}><Tabs id="practice" label="Practice tools" items={practiceTabs} active={practiceTab} onChange={openPractice} /><div className={styles.workspaceActions}><button className={styles.pinButton} aria-pressed={workspacePinned} aria-label="Keep workspace open while reading" title="Keep workspace open while reading" onClick={() => setWorkspacePinned(!workspacePinned)}><FiAnchor /></button><button className={styles.focusButton} onClick={() => setFocusMode(!focusMode)} aria-label={focusMode ? 'Restore split view' : 'Focus on code'} title={focusMode ? 'Restore split view' : 'Focus on code'}>{focusMode ? <FiMinimize2 /> : <FiMaximize2 />}</button><button className={styles.closeWorkspace} onClick={closeWorkspace} aria-label="Close workspace" title="Close workspace"><FiX /></button></div></div>
+        <div className={styles.paneTop}><Tabs id="practice" label="Practice tools" items={practiceTabs} active={practiceTab} onChange={openPractice} /><div className={styles.workspaceActions}><button ref={mobileReadSwitch} className={styles.paneSwitch} type="button" aria-controls="chapter-reading" onClick={() => switchMobilePane('reading')}><FiBookOpen aria-hidden="true" /><span>{mobileReadingLabel}</span></button><button className={styles.pinButton} aria-pressed={workspacePinned} aria-label="Keep workspace open while reading" title="Keep workspace open while reading" onClick={() => setWorkspacePinned(!workspacePinned)}><FiAnchor /></button><button className={styles.focusButton} onClick={() => setFocusMode(!focusMode)} aria-label={focusMode ? 'Restore split view' : 'Focus on code'} title={focusMode ? 'Restore split view' : 'Focus on code'}>{focusMode ? <FiMinimize2 /> : <FiMaximize2 />}</button><button className={styles.closeWorkspace} onClick={closeWorkspace} aria-label="Close workspace" title="Close workspace"><FiX /></button></div></div>
         <div ref={practiceBody} className={styles.practiceBody}>
           <div id="practice-panel-machine" role="tabpanel" aria-labelledby="practice-tab-machine" hidden={practiceTab !== 'machine'} className={styles.machinePanel}>
             <section id="machine-lab" tabIndex={-1} className={styles.machineContainer} aria-label="Project editor and x86 emulator">{workspaceMounted && <BootMachine chapterSlug={chapter.slug} exercise={chapter.assembly} guided={{ ...guide, step: buildStep, stepIndex: buildIndex, stepCount: guide.steps.length, canRun: loaded && !blockedLesson, ready: loaded && !blockedLesson && checkpointReady && readerTab === 'problem' && !furtherPractice, attempted: sectionAttempted, sectionTitle: chapter.sections.find(item => item.id === buildStep.sectionId)?.title, onAttempt: recordAttempt, onBoot: () => update({ buildRuns: [...new Set([...(state.buildRuns || []), buildIndex])] }), onPassed: recordBuild, onContinue: completeLesson, onSkip: skipCheckpoint, onBusyChange: onCheckpointBusyChange, passed: checkpointPassed, skipped: checkpointSkipped }} onSourceChange={(code) => update({ code, checks: [], complete: false })} challengeEnabled={machinePractice} onSolved={() => update({ assembly: true })} onInvalidate={invalidateBuild} />}</section>
@@ -433,7 +475,7 @@ function ChapterWorkspace({ chapter, roadmap, previous, next }) {
     </div>
     <dialog ref={dialog} className={styles.curriculumDialog} aria-labelledby="curriculum-heading" onKeyDownCapture={(event) => { if (event.key === 'Escape') { event.preventDefault(); closeCurriculum(); } }} onClose={() => curriculumTrigger.current?.focus()} onClick={(event) => { if (event.target === dialog.current) closeCurriculum(); }}>
       <div className={styles.dialogInner}>
-        <header><div><span className={styles.eyebrow}>BUILDING AN OS</span><h2 id="curriculum-heading">Course contents</h2></div><button onClick={closeCurriculum} aria-label="Close curriculum"><FiX /></button></header>
+        <header><h2 id="curriculum-heading">Course contents</h2><button onClick={closeCurriculum} aria-label="Close curriculum"><FiX /></button></header>
         <label className={styles.chapterSearch}><span className={styles.srOnly}>Search course topics</span><input type="search" value={chapterQuery} onChange={(event) => setChapterQuery(event.target.value)} placeholder="Search GDT, IDT, paging, registers…" autoComplete="off" /></label>
         {searching && <p className={styles.dialogSearchStatus} role="status">{catalogLoading ? 'Loading topic index…' : catalogError ? 'Search could not load.' : `${matchingTopics.length} matching lessons and topics`}{catalogError && <> <Link prefetch={false} href={`/learn/os/reference?q=${encodeURIComponent(chapterQuery)}`}>Search the topic reference</Link></>}</p>}
         <nav aria-label={searching ? 'Topic search results' : 'Course curriculum'}>
